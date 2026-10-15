@@ -1,5 +1,10 @@
 package org.umn.iconic.data
 
+import androidx.annotation.DrawableRes
+import androidx.compose.ui.Alignment
+import com.google.android.gms.maps.model.LatLng
+import org.umn.iconic.R
+
 // FOR TESTING PURPOSES ONLY, WILL BE DEACTIVATED LATER
 data class ChatPreview(
     val name: String,
@@ -18,8 +23,7 @@ data class MapPin(
     val id: String,
     val label: String,
     val subLabel: String,
-    val x: Float,
-    val y: Float
+    val position: LatLng
 )
 
 data class ChatMessage(
@@ -39,7 +43,9 @@ data class FlashCard(
     val location: String,
     val title: String,
     val slotsRemaining: String,
-    val tags: List<String>
+    val tags: List<String>,
+    @DrawableRes val imageRes: Int? = null,
+    val imageAlignment: Alignment = Alignment.TopCenter // 👈 Penampung posisi fokus gambar
 )
 
 data class ProfileStats(
@@ -100,22 +106,19 @@ object MockData {
             "kantin_c",
             "KANTIN GEDUNG C",
             "Area Meja #14",
-            0.30f,
-            0.35f
+            LatLng(-6.2580, 106.6190)
         ),
         MapPin(
             "lab_ti",
             "LAB TEKNIK INFORMATIKA",
             "Studio Coding & Software",
-            0.55f,
-            0.65f
+            LatLng(-6.2575, 106.6185)
         ),
         MapPin(
             "gor",
             "GOR KAMPUS",
             "Slot tersedia",
-            0.78f,
-            0.30f
+            LatLng(-6.2580, 106.6190)
         )
     )
     private val messageMap: Map<String, List<ChatMessage>> = mapOf(
@@ -171,16 +174,58 @@ object MockData {
     )
     fun messagesFor(userName: String): List<ChatMessage> = messageMap[userName] ?: emptyList()
 
-    val flashCard = FlashCard(
-        name = "Valery",
-        age = 21,
-        badge = "TI '24",
-        distance = "~350m",
-        location = "Area Kantin C (GPS hidden)",
-        title = "Looking for a Valorant duo 🎮",
-        slotsRemaining = "1 Slot Remaining",
-        tags = listOf("#LFG Competitive", "#LFG", "#MejaColokan")
+    // 👈 Kumpulan Flash Cards lengkap dengan pengaturan alignment masing-masing foto
+    val flashCards = listOf(
+        FlashCard(
+            name = "Valery",
+            age = 21,
+            badge = "TI '24",
+            distance = "~350m",
+            location = "Area Kantin C (GPS hidden)",
+            title = "Looking for a Valorant duo 🎮",
+            slotsRemaining = "1 Slot Remaining",
+            tags = listOf("#LFG Competitive", "#LFG", "#MejaColokan"),
+            imageRes = R.drawable.valery,
+        ),
+        FlashCard(
+            name = "Jessica",
+            age = 21,
+            badge = "TI '23",
+            distance = "~150m",
+            location = "Kantin C (Meja #2)",
+            title = "Nugas Mobile App & ngopi santai ☕💻",
+            slotsRemaining = "1 Slot Left",
+            tags = listOf("#Android",("#Kotlin"), "#Nugas"),
+            imageRes = R.drawable.jessica,
+
+        ),
+        FlashCard(
+            name = "Marko",
+            age = 20,
+            badge = "SI '23",
+            distance = "~300m",
+            location = "Lapangan Basket UMN",
+            title = "Kurang 1 orang buat sparingan basket jam 4! 🏀",
+            slotsRemaining = "1 Slot Left",
+            tags = listOf("#Sports", "#Basketball", "#UMN"),
+            imageRes = R.drawable.marko,
+            imageAlignment = Alignment.TopCenter // 👈 Khusus Marko diatur ke Center agar mukanya pas terlihat
+        ),
+        FlashCard(
+            name = "Siti",
+            age = 19,
+            badge = "DKV '24",
+            distance = "~500m",
+            location = "Perpustakaan Lt. 2",
+            title = "Cari temen ngobrol & diskusi UI/UX Design 🎨",
+            slotsRemaining = "2 Slots Left",
+            tags = listOf("#Figma", "#UIUX", "#Design"),
+            imageRes = R.drawable.siti,
+
+        )
     )
+
+    val flashCard = flashCards.first()
 
     val flashFilters = listOf("All Campus", "Radius <500m", "Radius 1km")
 

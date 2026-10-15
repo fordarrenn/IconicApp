@@ -53,9 +53,11 @@ import org.umn.iconic.ui.theme.TextSecondary
 fun SettingsScreen(
     isDarkModeEnabled: Boolean,
     onDarkModeChanged: (Boolean) -> Unit,
+    isGpsBlurEnabled: Boolean,                 // 👈 Parameter baru untuk status GPS Blur
+    onGpsBlurChanged: (Boolean) -> Unit,       // 👈 Callback saat tombol GPS Blur digeser
     onBack: () -> Unit
 ) {
-    var gpsBlur by remember { mutableStateOf(true) }
+    // Variable gpsBlur lokal dihapus agar menggunakan isGpsBlurEnabled dari luar
     var ghostMode by remember { mutableStateOf(false) }
     var verifiedOnly by remember { mutableStateOf(true) }
     var flashAlerts by remember { mutableStateOf(true) }
@@ -122,8 +124,8 @@ fun SettingsScreen(
                 title = "GPS Blur Mode",
                 subtitle = "Adds a randomized ~100m radius blur to your location.",
                 badge = "Recommended",
-                checked = gpsBlur,
-                onCheckedChange = { gpsBlur = it }
+                checked = isGpsBlurEnabled,            // 👈 Menggunakan state dari luar
+                onCheckedChange = onGpsBlurChanged     // 👈 Mengirim perubahan ke luar
             )
             ToggleRow(
                 icon = Icons.Default.VisibilityOff,

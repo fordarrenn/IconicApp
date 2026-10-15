@@ -1,7 +1,6 @@
 package org.umn.iconic.screens.maps
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -14,7 +13,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -23,18 +21,40 @@ import org.umn.iconic.components.*
 import org.umn.iconic.data.MockData
 import org.umn.iconic.ui.theme.*
 
-/**
- * MapsScreen — a MOCK layout. Replace the Box below with GoogleMap (maps-compose)
- * or Mapbox later. Pins come from MockData.mapPins and use normalized x/y.
- */
+// Import khusus Google Maps Compose
+import com.google.maps.android.compose.*
+import com.google.android.gms.maps.model.LatLng
+import com.google.android.gms.maps.model.CameraPosition
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.math.sqrt
+import kotlin.random.Random
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MapsScreen(
+    isGpsBlurEnabled: Boolean, // Terima status GPS Blur dari MainActivity
     onOpenChat: (String) -> Unit = {},
     onOpenProfile: (String) -> Unit = {}
 ) {
     var query by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf("All Spot") }
+
+    // Tentukan lokasi asli pengguna (misal: area kampus UMN)
+    val realLocation = LatLng(-6.2575, 106.6185)
+
+    // Hitung posisi koordinat (jika blur aktif, geser acak ~100 meter)
+    val displayLocation = remember(isGpsBlurEnabled, realLocation) {
+        if (isGpsBlurEnabled) {
+            getBlurredLocation(realLocation.latitude, realLocation.longitude)
+        } else {
+            realLocation
+        }
+    }
+
+    val cameraPositionState = rememberCameraPositionState {
+        position = CameraPosition.fromLatLngZoom(displayLocation, 16f)
+    }
 
     Column(Modifier.fillMaxSize().background(AppBackground)) {
 
@@ -57,18 +77,22 @@ fun MapsScreen(
             AvatarBadge(size = 32)
         }
 
-        // PRIVACY BLUR
+        // PRIVACY BLUR PILL
         Row(
             Modifier
                 .padding(horizontal = 16.dp)
                 .clip(RoundedCornerShape(20.dp))
-                .background(PurplePrimaryLight)
+                .background(if (isGpsBlurEnabled) PurplePrimaryLight else Color.LightGray.copy(alpha = 0.3f))
                 .padding(horizontal = 10.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(Icons.Default.Lock, null, tint = PurplePrimary, modifier = Modifier.size(14.dp))
+            Icon(Icons.Default.Lock, null, tint = if (isGpsBlurEnabled) PurplePrimary else Color.Gray, modifier = Modifier.size(14.dp))
             Spacer(Modifier.width(6.dp))
-            Text("GPS Blur Active • ~100m", fontSize = 10.sp, color = PurplePrimaryDark)
+            Text(
+                if (isGpsBlurEnabled) "GPS Blur Active • ~100m" else "GPS Blur Inactive (Precise)",
+                fontSize = 10.sp,
+                color = if (isGpsBlurEnabled) PurplePrimaryDark else Color.DarkGray
+            )
             Spacer(Modifier.weight(1f))
             Text("Kampus Gedung C", fontSize = 10.sp, color = TextSecondary)
         }
@@ -89,7 +113,7 @@ fun MapsScreen(
         Spacer(Modifier.height(10.dp))
 
         // FILTERS
-        val filters = listOf("All Spot (18)", "Cafe & Canteen (7)", "Library (3)") // filter will be dynamic later
+        val filters = listOf("All Spot (18)", "Cafe & Canteen (7)", "Library (3)")
         LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -110,29 +134,48 @@ fun MapsScreen(
 
         Spacer(Modifier.height(10.dp))
 
-        // MOCK UP
+        // ── GOOGLE MAPS AREA ─────────────────────────────────────
         Box(
             Modifier
                 .fillMaxWidth()
                 .weight(1f)
                 .padding(horizontal = 16.dp)
                 .clip(RoundedCornerShape(20.dp))
-                .background(Color(0xFFE9F5EC))
         ) {
-            // Grid lines to mimic a map
-            Column(Modifier.fillMaxSize()) {
-                repeat(10) {
-                    Divider(color = Color.White.copy(alpha = 0.6f), thickness = 1.dp)
-                    Spacer(Modifier.weight(1f))
+            GoogleMap(
+                modifier = Modifier.fillMaxSize(),
+                cameraPositionState = cameraPositionState,
+                properties = MapProperties(isMyLocationEnabled = false)
+            ) {
+                if (isGpsBlurEnabled) {
+                    // 1. Jika GPS Blur AKTIF:
+                    // Tampilkan HANYA lingkaran ungu transparan (TANPA PIN SAMA SEKALI)
+                    Circle(
+                        center = displayLocation,
+                        radius = 100.0,
+                        fillColor = PurplePrimary.copy(alpha = 0.25f),
+                        strokeColor = PurplePrimary,
+                        strokeWidth = 2f
+                    )
+                } else {
+                    // 2. Jika GPS Blur MATI:
+                    // Tampilkan semua pin dari MockData + Pin Presisi Kamu
+                    MockData.mapPins.forEach { pin ->
+                        Marker(
+                            state = MarkerState(position = pin.position),
+                            title = pin.label,
+                            snippet = pin.subLabel
+                        )
+                    }
+
+                    Marker(
+                        state = MarkerState(position = displayLocation),
+                        title = "You are here (Precise)"
+                    )
                 }
             }
 
-            // Pins
-            MockData.mapPins.forEach { pin ->
-                MapPinMarker(pin.label, pin.subLabel, pin.x, pin.y)
-            }
-
-            // Floating controls
+            // Tombol Kontrol Mengambang (Floating Control)
             Column(
                 Modifier.align(Alignment.TopEnd).padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -143,6 +186,7 @@ fun MapsScreen(
                     contentColor = PurplePrimary,
                     modifier = Modifier.size(40.dp)
                 ) { Icon(Icons.Default.MyLocation, null, modifier = Modifier.size(18.dp)) }
+
                 FloatingActionButton(
                     onClick = {},
                     containerColor = Color.White,
@@ -151,19 +195,24 @@ fun MapsScreen(
                 ) { Icon(Icons.Default.Layers, null, modifier = Modifier.size(18.dp)) }
             }
 
-            // You-are-here tag
+            // Tag status di tengah bawah peta
             Box(
                 Modifier
-                    .align(Alignment.Center)
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 12.dp)
                     .clip(RoundedCornerShape(20.dp))
                     .background(Color(0xFF1F1B2E))
                     .padding(horizontal = 12.dp, vertical = 6.dp)
             ) {
-                Text("You're here (Depan Lab TI)", color = Color.White, fontSize = 10.sp)
+                Text(
+                    if (isGpsBlurEnabled) "You're here (Blurred Area)" else "You're here (Precise)",
+                    color = Color.White,
+                    fontSize = 10.sp
+                )
             }
         }
 
-        // CURRENT SPOT
+        // ── CURRENT SPOT / KARTU DETAIL LOKASI DI BAWAH ──────────
         Card(
             shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
             colors = CardDefaults.cardColors(containerColor = AppSurface),
@@ -178,10 +227,10 @@ fun MapsScreen(
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
                         Text("Kantin C (Area Meja #14)", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                        Text("350m from you • 4 mint walk", fontSize = 11.sp, color = TextSecondary)
+                        Text("350m from you • 4 min walk", fontSize = 11.sp, color = TextSecondary)
                     }
                     TagChip(
-                        "42 mint left",
+                        "42 min left",
                         containerColor = SuccessGreen.copy(alpha = 0.15f),
                         contentColor = SuccessGreen,
                         fontSize = 10
@@ -230,33 +279,14 @@ fun MapsScreen(
     }
 }
 
-@Composable
-private fun BoxScope.MapPinMarker(label: String, sub: String, x: Float, y: Float) {
-    // Placeholder pin using a padded box that positions based on normalized coords.
-    // In real GoogleMap you'd use a Marker() composable.
-    Box(
-        Modifier
-            .align(Alignment.TopStart)
-            .fillMaxSize()
-    ) {
-        // Simple offset — replace with actual Map marker later
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .fillMaxHeight()
-        ) {
-            Card(
-                shape = RoundedCornerShape(12.dp),
-                colors = CardDefaults.cardColors(containerColor = PurplePrimary.copy(alpha = 0.9f)),
-                modifier = Modifier
-                    .fillMaxWidth(0.42f)
-                    .align(Alignment.Center)
-            ) {
-                Column(Modifier.padding(10.dp)) {
-                    Text(label, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                    Text(sub, color = Color.White.copy(alpha = 0.85f), fontSize = 9.sp)
-                }
-            }
-        }
-    }
+// Fungsi pembantu untuk menggeser koordinat secara acak dalam radius meter tertentu (Default 100m)
+private fun getBlurredLocation(lat: Double, lng: Double, radiusMeters: Double = 100.0): LatLng {
+    val metersPerDegree = 111000.0
+    val u = Random.nextDouble()
+    val v = Random.nextDouble()
+    val w = (radiusMeters / metersPerDegree) * sqrt(u)
+    val t = 2 * Math.PI * v
+    val dx = w * cos(t)
+    val dy = (w * sin(t)) / cos(Math.toRadians(lat))
+    return LatLng(lat + dx, lng + dy)
 }

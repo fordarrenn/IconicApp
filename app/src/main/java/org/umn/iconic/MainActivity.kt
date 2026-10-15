@@ -20,7 +20,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import org.umn.iconic.navigation.AppScreen
+import org.umn.iconic.navigation.AuthScreen
 import org.umn.iconic.navigation.SubScreen
+import org.umn.iconic.screens.authentication.LoginScreen
+import org.umn.iconic.screens.authentication.SignupScreen
 import org.umn.iconic.screens.chat.ChatRootScreen
 import org.umn.iconic.screens.main.MainPageScreen
 import org.umn.iconic.screens.maps.MapsScreen
@@ -33,22 +36,46 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
+            // ── State Autentikasi ─────────────────────────────
+            var isLoggedIn by remember { mutableStateOf(false) }
+            var currentAuthScreen by remember { mutableStateOf<AuthScreen>(AuthScreen.Login) }
+
+            // ── State Aplikasi ────────────────────────────────
             var isDarkModeEnabled by remember { mutableStateOf(false) }
+            var isGpsBlurEnabled by remember { mutableStateOf(true) }
             var showSettings by remember { mutableStateOf(false) }
 
             IconicTheme(darkTheme = isDarkModeEnabled) {
-                if (showSettings) {
-                    SettingsScreen(
-                        isDarkModeEnabled = isDarkModeEnabled,
-                        onDarkModeChanged = { isDarkModeEnabled = it },
-                        onBack = { showSettings = false }
-                    )
+                if (!isLoggedIn) {
+                    // 1. Tampilkan Flow Auth jika belum login
+                    when (currentAuthScreen) {
+                        AuthScreen.Login -> LoginScreen(
+                            onLoginSuccess = { isLoggedIn = true },
+                            onNavigateToSignup = { currentAuthScreen = AuthScreen.SignUp }
+                        )
+                        AuthScreen.SignUp -> SignupScreen(
+                            onSignupSuccess = { isLoggedIn = true },
+                            onNavigateToLogin = { currentAuthScreen = AuthScreen.Login }
+                        )
+                    }
                 } else {
-                    MainAppShell(
-                        isDarkModeEnabled = isDarkModeEnabled,
-                        onDarkModeChanged = { isDarkModeEnabled = it },
-                        onOpenSettings = { showSettings = true }
-                    )
+                    // 2. Tampilkan Layar Utama jika sudah login
+                    if (showSettings) {
+                        SettingsScreen(
+                            isDarkModeEnabled = isDarkModeEnabled,
+                            onDarkModeChanged = { isDarkModeEnabled = it },
+                            isGpsBlurEnabled = isGpsBlurEnabled,
+                            onGpsBlurChanged = { isGpsBlurEnabled = it },
+                            onBack = { showSettings = false }
+                        )
+                    } else {
+                        MainAppShell(
+                            isDarkModeEnabled = isDarkModeEnabled,
+                            onDarkModeChanged = { isDarkModeEnabled = it },
+                            isGpsBlurEnabled = isGpsBlurEnabled,
+                            onOpenSettings = { showSettings = true }
+                        )
+                    }
                 }
             }
         }
@@ -59,6 +86,7 @@ class MainActivity : ComponentActivity() {
 private fun MainAppShell(
     isDarkModeEnabled: Boolean,
     onDarkModeChanged: (Boolean) -> Unit,
+    isGpsBlurEnabled: Boolean,
     onOpenSettings: () -> Unit
 ) {
     var currentScreen by remember { mutableStateOf<AppScreen>(AppScreen.MainPages) }
@@ -89,6 +117,7 @@ private fun MainAppShell(
             when (currentScreen) {
                 AppScreen.MainPages -> MainPageScreen()
                 AppScreen.Maps      -> MapsScreen(
+                    isGpsBlurEnabled = isGpsBlurEnabled,
                     onOpenChat = { /* TODO: cross-tab nav */ },
                     onOpenProfile = { /* TODO: cross-tab nav */ }
                 )
@@ -110,6 +139,7 @@ private fun MainAppShellPreview() {
         MainAppShell(
             isDarkModeEnabled = false,
             onDarkModeChanged = {},
+            isGpsBlurEnabled = true,
             onOpenSettings = {}
         )
     }
