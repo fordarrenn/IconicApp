@@ -100,7 +100,7 @@ object MockData {
             "Boleh kirim link catatannya dulu?"),
     )
 
-    // Used for the mock map canvas
+
     val mapPins = listOf(
         MapPin(
             "kantin_c",
@@ -229,7 +229,7 @@ object MockData {
 
     val flashFilters = listOf("All Campus", "Radius <500m", "Radius 1km")
 
-    // PROFILING
+
     val profile = ProfileInfo(
         name = "Jocellyn",
         age = 21,
@@ -244,10 +244,10 @@ object MockData {
         trustScore = 98
     )
 
-    // CAT MOCK
+
     val chatCategories = listOf("All (4)", "⚡ Flash Match/Online (2)", "Request (1)")
 
-    // QUICK REPLY MOCK
+
     val quickReplies = listOf(
         "Otw ke sana ya! 🏃",
         "Boleh titip kue americano? ☕"

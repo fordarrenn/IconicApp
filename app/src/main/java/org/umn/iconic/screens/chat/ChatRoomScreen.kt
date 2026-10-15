@@ -80,7 +80,7 @@ fun ChatRoomScreen(userName: String, onBackClick: () -> Unit) {
                     .padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                // Quick-reply chips
+
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TagChip(
                         "Otw ke sana ya! 🏃",
@@ -96,7 +96,7 @@ fun ChatRoomScreen(userName: String, onBackClick: () -> Unit) {
                     )
                 }
 
-                // Input row
+
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(
                         value = input,
@@ -136,7 +136,7 @@ fun ChatRoomScreen(userName: String, onBackClick: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(14.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // ── Walled-garden pill ──────────────────────────────
+
             Card(
                 shape = RoundedCornerShape(12.dp),
                 colors = CardDefaults.cardColors(containerColor = PurplePrimaryLight),
@@ -159,7 +159,7 @@ fun ChatRoomScreen(userName: String, onBackClick: () -> Unit) {
                 }
             }
 
-            // ── Day divider ─────────────────────────────────────
+
             TagChip(
                 "Today • Flash Hangout Active",
                 containerColor = TextPrimary,
@@ -167,7 +167,7 @@ fun ChatRoomScreen(userName: String, onBackClick: () -> Unit) {
                 fontSize = 10
             )
 
-            // ── Incoming: Icebreaker from Valery ────────────────
+
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.Start,
@@ -204,7 +204,7 @@ fun ChatRoomScreen(userName: String, onBackClick: () -> Unit) {
                 }
             }
 
-            // ── Outgoing: user reply ────────────────────────────
+
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.End
@@ -231,7 +231,7 @@ fun ChatRoomScreen(userName: String, onBackClick: () -> Unit) {
                 }
             }
 
-            // ── Incoming: confirmation ──────────────────────────
+
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.Start,
