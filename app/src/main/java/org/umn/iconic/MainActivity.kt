@@ -36,18 +36,18 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            // ── State Autentikasi ─────────────────────────────
+
             var isLoggedIn by remember { mutableStateOf(false) }
             var currentAuthScreen by remember { mutableStateOf<AuthScreen>(AuthScreen.Login) }
 
-            // ── State Aplikasi ────────────────────────────────
+
             var isDarkModeEnabled by remember { mutableStateOf(false) }
             var isGpsBlurEnabled by remember { mutableStateOf(true) }
             var showSettings by remember { mutableStateOf(false) }
 
             IconicTheme(darkTheme = isDarkModeEnabled) {
                 if (!isLoggedIn) {
-                    // 1. Tampilkan Flow Auth jika belum login
+
                     when (currentAuthScreen) {
                         AuthScreen.Login -> LoginScreen(
                             onLoginSuccess = { isLoggedIn = true },

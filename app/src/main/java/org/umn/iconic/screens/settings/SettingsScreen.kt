@@ -53,11 +53,11 @@ import org.umn.iconic.ui.theme.TextSecondary
 fun SettingsScreen(
     isDarkModeEnabled: Boolean,
     onDarkModeChanged: (Boolean) -> Unit,
-    isGpsBlurEnabled: Boolean,                 // 👈 Parameter baru untuk status GPS Blur
-    onGpsBlurChanged: (Boolean) -> Unit,       // 👈 Callback saat tombol GPS Blur digeser
+    isGpsBlurEnabled: Boolean,
+    onGpsBlurChanged: (Boolean) -> Unit,
     onBack: () -> Unit
 ) {
-    // Variable gpsBlur lokal dihapus agar menggunakan isGpsBlurEnabled dari luar
+
     var ghostMode by remember { mutableStateOf(false) }
     var verifiedOnly by remember { mutableStateOf(true) }
     var flashAlerts by remember { mutableStateOf(true) }
@@ -87,7 +87,7 @@ fun SettingsScreen(
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Walled-garden status banner
+
             Card(
                 shape = RoundedCornerShape(12.dp),
                 colors = CardDefaults.cardColors(containerColor = PurplePrimaryLight)

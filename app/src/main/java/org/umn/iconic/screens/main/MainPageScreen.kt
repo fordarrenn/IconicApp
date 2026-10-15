@@ -46,7 +46,7 @@ fun MainPageScreen() {
     val currentCard = cardsList.getOrNull(currentCardIndex)
     val scrollState = rememberScrollState()
 
-    // Banner hilang otomatis setelah 3 detik
+
     LaunchedEffect(matchBannerMessage) {
         if (matchBannerMessage != null) {
             delay(3000)
@@ -97,7 +97,7 @@ fun MainPageScreen() {
             ) {
                 PrivacyBlurPill()
 
-                // Filter Radius / Kategori
+
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(MockData.flashFilters) { f ->
                         val selected = filter == f
@@ -113,7 +113,7 @@ fun MainPageScreen() {
                     }
                 }
 
-                // Header Section Flash Match
+
                 Row(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -131,7 +131,7 @@ fun MainPageScreen() {
 
                 WalledGardenInfoCard()
 
-                // Tampilan Kartu Profil
+
                 if (currentCard != null) {
                     FlashCardPreview(currentCard)
 
@@ -155,7 +155,7 @@ fun MainPageScreen() {
                 Spacer(Modifier.height(24.dp))
             }
 
-            // Banner Notifikasi Flash Match di Atas
+
             AnimatedVisibility(
                 visible = matchBannerMessage != null,
                 enter = slideInVertically(initialOffsetY = { -it }) + fadeIn(),
@@ -206,7 +206,7 @@ fun MainPageScreen() {
         )
     }
 
-    // 💡 Menampilkan Bottom Sheet Icebreaker saat dipanggil
+
     if (showIcebreakerSheet && selectedIcebreakerCard != null) {
         IcebreakerBottomSheet(
             card = selectedIcebreakerCard!!,
@@ -220,7 +220,7 @@ fun MainPageScreen() {
     }
 }
 
-// ── Sub-composables ───────────────────────────────────────────
+
 
 @Composable
 private fun PrivacyBlurPill() {
@@ -387,7 +387,7 @@ private fun FlashActionRow(
     }
 }
 
-// 💡 Komponen Bottom Sheet untuk Pilihan Templat Icebreaker
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun IcebreakerBottomSheet(

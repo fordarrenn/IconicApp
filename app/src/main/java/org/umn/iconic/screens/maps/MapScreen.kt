@@ -21,7 +21,6 @@ import org.umn.iconic.components.*
 import org.umn.iconic.data.MockData
 import org.umn.iconic.ui.theme.*
 
-// Import khusus Google Maps Compose
 import com.google.maps.android.compose.*
 import com.google.android.gms.maps.model.LatLng
 import com.google.android.gms.maps.model.CameraPosition
@@ -33,17 +32,17 @@ import kotlin.random.Random
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MapsScreen(
-    isGpsBlurEnabled: Boolean, // Terima status GPS Blur dari MainActivity
+    isGpsBlurEnabled: Boolean,
     onOpenChat: (String) -> Unit = {},
     onOpenProfile: (String) -> Unit = {}
 ) {
     var query by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf("All Spot") }
 
-    // Tentukan lokasi asli pengguna (misal: area kampus UMN)
+
     val realLocation = LatLng(-6.2575, 106.6185)
 
-    // Hitung posisi koordinat (jika blur aktif, geser acak ~100 meter)
+
     val displayLocation = remember(isGpsBlurEnabled, realLocation) {
         if (isGpsBlurEnabled) {
             getBlurredLocation(realLocation.latitude, realLocation.longitude)
@@ -58,7 +57,7 @@ fun MapsScreen(
 
     Column(Modifier.fillMaxSize().background(AppBackground)) {
 
-        // ── Top bar ─────────────────────────────────────────────
+
         Row(
             Modifier.fillMaxWidth().padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -77,7 +76,7 @@ fun MapsScreen(
             AvatarBadge(size = 32)
         }
 
-        // PRIVACY BLUR PILL
+
         Row(
             Modifier
                 .padding(horizontal = 16.dp)
@@ -99,7 +98,7 @@ fun MapsScreen(
 
         Spacer(Modifier.height(10.dp))
 
-        // SEARCH
+
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
@@ -112,7 +111,7 @@ fun MapsScreen(
 
         Spacer(Modifier.height(10.dp))
 
-        // FILTERS
+
         val filters = listOf("All Spot (18)", "Cafe & Canteen (7)", "Library (3)")
         LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp),
@@ -134,7 +133,7 @@ fun MapsScreen(
 
         Spacer(Modifier.height(10.dp))
 
-        // ── GOOGLE MAPS AREA ─────────────────────────────────────
+
         Box(
             Modifier
                 .fillMaxWidth()
@@ -148,8 +147,7 @@ fun MapsScreen(
                 properties = MapProperties(isMyLocationEnabled = false)
             ) {
                 if (isGpsBlurEnabled) {
-                    // 1. Jika GPS Blur AKTIF:
-                    // Tampilkan HANYA lingkaran ungu transparan (TANPA PIN SAMA SEKALI)
+
                     Circle(
                         center = displayLocation,
                         radius = 100.0,
@@ -158,8 +156,7 @@ fun MapsScreen(
                         strokeWidth = 2f
                     )
                 } else {
-                    // 2. Jika GPS Blur MATI:
-                    // Tampilkan semua pin dari MockData + Pin Presisi Kamu
+
                     MockData.mapPins.forEach { pin ->
                         Marker(
                             state = MarkerState(position = pin.position),
@@ -175,7 +172,7 @@ fun MapsScreen(
                 }
             }
 
-            // Tombol Kontrol Mengambang (Floating Control)
+
             Column(
                 Modifier.align(Alignment.TopEnd).padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -195,7 +192,7 @@ fun MapsScreen(
                 ) { Icon(Icons.Default.Layers, null, modifier = Modifier.size(18.dp)) }
             }
 
-            // Tag status di tengah bawah peta
+
             Box(
                 Modifier
                     .align(Alignment.BottomCenter)
@@ -212,7 +209,7 @@ fun MapsScreen(
             }
         }
 
-        // ── CURRENT SPOT / KARTU DETAIL LOKASI DI BAWAH ──────────
+
         Card(
             shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
             colors = CardDefaults.cardColors(containerColor = AppSurface),
@@ -279,13 +276,14 @@ fun MapsScreen(
     }
 }
 
-// Fungsi pembantu untuk menggeser koordinat secara acak dalam radius meter tertentu (Default 100m)
+
 private fun getBlurredLocation(lat: Double, lng: Double, radiusMeters: Double = 100.0): LatLng {
     val metersPerDegree = 111000.0
     val u = Random.nextDouble()
     val v = Random.nextDouble()
     val w = (radiusMeters / metersPerDegree) * sqrt(u)
     val t = 2 * Math.PI * v
+
     val dx = w * cos(t)
     val dy = (w * sin(t)) / cos(Math.toRadians(lat))
     return LatLng(lat + dx, lng + dy)

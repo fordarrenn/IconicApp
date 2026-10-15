@@ -45,7 +45,7 @@ data class FlashCard(
     val slotsRemaining: String,
     val tags: List<String>,
     @DrawableRes val imageRes: Int? = null,
-    val imageAlignment: Alignment = Alignment.TopCenter // 👈 Penampung posisi fokus gambar
+    val imageAlignment: Alignment = Alignment.TopCenter
 )
 
 data class ProfileStats(
@@ -174,7 +174,7 @@ object MockData {
     )
     fun messagesFor(userName: String): List<ChatMessage> = messageMap[userName] ?: emptyList()
 
-    // 👈 Kumpulan Flash Cards lengkap dengan pengaturan alignment masing-masing foto
+
     val flashCards = listOf(
         FlashCard(
             name = "Valery",
@@ -209,7 +209,7 @@ object MockData {
             slotsRemaining = "1 Slot Left",
             tags = listOf("#Sports", "#Basketball", "#UMN"),
             imageRes = R.drawable.marko,
-            imageAlignment = Alignment.TopCenter // 👈 Khusus Marko diatur ke Center agar mukanya pas terlihat
+            imageAlignment = Alignment.TopCenter
         ),
         FlashCard(
             name = "Siti",
