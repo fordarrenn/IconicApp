@@ -3,6 +3,7 @@ package org.umn.iconic.screens.authentication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.Email
@@ -13,6 +14,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -56,7 +58,7 @@ fun SignupScreen(
 
         Spacer(modifier = Modifier.height(24.dp))
 
-        // Input Full Name
+
         OutlinedTextField(
             value = name,
             onValueChange = { name = it },
@@ -69,7 +71,7 @@ fun SignupScreen(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        // Input Student ID (NIM)
+
         OutlinedTextField(
             value = studentId,
             onValueChange = { studentId = it },
@@ -77,12 +79,13 @@ fun SignupScreen(
             leadingIcon = { Icon(Icons.Default.Badge, contentDescription = null, tint = PurplePrimary) },
             shape = RoundedCornerShape(16.dp),
             singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             modifier = Modifier.fillMaxWidth()
         )
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        // Input Email UMN
+
         OutlinedTextField(
             value = email,
             onValueChange = { email = it },
@@ -90,6 +93,7 @@ fun SignupScreen(
             leadingIcon = { Icon(Icons.Default.Email, contentDescription = null, tint = PurplePrimary) },
             shape = RoundedCornerShape(16.dp),
             singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
             modifier = Modifier.fillMaxWidth()
         )
 
@@ -104,6 +108,7 @@ fun SignupScreen(
             visualTransformation = PasswordVisualTransformation(),
             shape = RoundedCornerShape(16.dp),
             singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             modifier = Modifier.fillMaxWidth()
         )
 
