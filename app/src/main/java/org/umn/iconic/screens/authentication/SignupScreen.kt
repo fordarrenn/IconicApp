@@ -1,5 +1,6 @@
 package org.umn.iconic.screens.authentication
 
+import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -18,12 +19,14 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import org.umn.iconic.components.IconicLogo
 import org.umn.iconic.ui.theme.*
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SignupScreen(
+    viewModel: AuthViewModel = viewModel(),
     onSignupSuccess: () -> Unit,
     onNavigateToLogin: () -> Unit
 ) {
@@ -31,6 +34,8 @@ fun SignupScreen(
     var studentId by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+
+    val errorMessage by viewModel.errorMessage.collectAsState()
 
     Column(
         modifier = Modifier
@@ -58,6 +63,14 @@ fun SignupScreen(
 
         Spacer(modifier = Modifier.height(24.dp))
 
+        errorMessage?.let { msg ->
+            Text(
+                text = msg,
+                color = MaterialTheme.colorScheme.error,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(bottom = 8.dp)
+            )
+        }
 
         OutlinedTextField(
             value = name,
@@ -70,7 +83,6 @@ fun SignupScreen(
         )
 
         Spacer(modifier = Modifier.height(12.dp))
-
 
         OutlinedTextField(
             value = studentId,
@@ -85,7 +97,6 @@ fun SignupScreen(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-
         OutlinedTextField(
             value = email,
             onValueChange = { email = it },
@@ -99,7 +110,6 @@ fun SignupScreen(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        // Input Password
         OutlinedTextField(
             value = password,
             onValueChange = { password = it },
@@ -114,9 +124,27 @@ fun SignupScreen(
 
         Spacer(modifier = Modifier.height(24.dp))
 
-        // Tombol Sign Up
         Button(
-            onClick = { onSignupSuccess() },
+            onClick = {
+                Log.d("DEBUG_ICONIC", "Tombol Create Account diklik. Mengirim data: $email")
+                viewModel.registerUser(
+                    name = name,
+                    studentId = studentId,
+                    email = email,
+                    password = password,
+                    onSuccess = {
+                        Log.d("DEBUG_ICONIC", "registerUser onSuccess! Memanggil onSignupSuccess()")
+                        // Clear input form
+                        name = ""
+                        studentId = ""
+                        email = ""
+                        password = ""
+
+                        // Triggers screen transition in MainActivity
+                        onSignupSuccess()
+                    }
+                )
+            },
             modifier = Modifier
                 .fillMaxWidth()
                 .height(50.dp),
@@ -128,7 +156,6 @@ fun SignupScreen(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        // Tombol Pindah ke Login
         Row(
             verticalAlignment = Alignment.CenterVertically
         ) {

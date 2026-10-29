@@ -6,13 +6,18 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 
-// TEST NAVIGATOR ONLY WILL BE REPLACED
+// Navigator ini disimpan untuk referensi screen/fitur lain jika dibutuhkan
 class AppNavigator(initial: Any) {
     var current by mutableStateOf(initial)
         private set
 
-    fun navigate(to: Any) { current = to }
-    fun back() { current = AppScreen.MainPages }
+    fun navigate(to: Any) {
+        current = to
+    }
+
+    fun back() {
+        // kembali ke screen sebelumnya
+    }
 }
 
 @Composable

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "958696042023",
+    "project_id": "iconic-6d488",
+    "storage_bucket": "iconic-6d488.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:958696042023:android:99ff114d1edde48ea92802",
+        "android_client_info": {
+          "package_name": "org.umn.iconic"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAMiwjnufci0KTlm8vamPnNqIM-2U-23hg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

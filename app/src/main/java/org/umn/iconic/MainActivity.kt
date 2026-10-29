@@ -21,7 +21,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import org.umn.iconic.navigation.AppScreen
 import org.umn.iconic.navigation.AuthScreen
-import org.umn.iconic.navigation.SubScreen
 import org.umn.iconic.screens.authentication.LoginScreen
 import org.umn.iconic.screens.authentication.SignupScreen
 import org.umn.iconic.screens.chat.ChatRootScreen
@@ -40,26 +39,29 @@ class MainActivity : ComponentActivity() {
             var isLoggedIn by remember { mutableStateOf(false) }
             var currentAuthScreen by remember { mutableStateOf<AuthScreen>(AuthScreen.Login) }
 
-
             var isDarkModeEnabled by remember { mutableStateOf(false) }
             var isGpsBlurEnabled by remember { mutableStateOf(true) }
             var showSettings by remember { mutableStateOf(false) }
 
             IconicTheme(darkTheme = isDarkModeEnabled) {
                 if (!isLoggedIn) {
-
                     when (currentAuthScreen) {
                         AuthScreen.Login -> LoginScreen(
                             onLoginSuccess = { isLoggedIn = true },
                             onNavigateToSignup = { currentAuthScreen = AuthScreen.SignUp }
                         )
                         AuthScreen.SignUp -> SignupScreen(
-                            onSignupSuccess = { isLoggedIn = true },
-                            onNavigateToLogin = { currentAuthScreen = AuthScreen.Login }
+                            onSignupSuccess = {
+                                // DI SINI PERUBAHANNYA:
+                                // Setelah Sign Up berhasil, pindah ke layar Sign In (Login)
+                                currentAuthScreen = AuthScreen.Login
+                            },
+                            onNavigateToLogin = {
+                                currentAuthScreen = AuthScreen.Login
+                            }
                         )
                     }
                 } else {
-                    // 2. Tampilkan Layar Utama jika sudah login
                     if (showSettings) {
                         SettingsScreen(
                             isDarkModeEnabled = isDarkModeEnabled,

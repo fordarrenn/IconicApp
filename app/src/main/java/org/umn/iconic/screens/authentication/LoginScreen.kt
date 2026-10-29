@@ -14,17 +14,22 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import org.umn.iconic.components.IconicLogo
 import org.umn.iconic.ui.theme.*
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LoginScreen(
+    viewModel: AuthViewModel = viewModel(), // 1. Tambahkan parameter ViewModel
     onLoginSuccess: () -> Unit,
     onNavigateToSignup: () -> Unit
 ) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+
+    // 2. Tangkap pesan error dari ViewModel
+    val errorMessage by viewModel.errorMessage.collectAsState()
 
     Column(
         modifier = Modifier
@@ -51,7 +56,17 @@ fun LoginScreen(
             color = TextSecondary
         )
 
-        Spacer(modifier = Modifier.height(32.dp))
+        Spacer(modifier = Modifier.height(24.dp))
+
+        // 3. Tampilkan pesan error jika login gagal / input kosong
+        errorMessage?.let { msg ->
+            Text(
+                text = msg,
+                color = MaterialTheme.colorScheme.error,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(bottom = 8.dp)
+            )
+        }
 
         // Input Email UMN
         OutlinedTextField(
@@ -80,9 +95,17 @@ fun LoginScreen(
 
         Spacer(modifier = Modifier.height(24.dp))
 
-        // Tombol Login
+        // 4. Tombol Login dihubungkan ke fungsi loginUser di ViewModel
         Button(
-            onClick = { onLoginSuccess() },
+            onClick = {
+                viewModel.loginUser(
+                    email = email,
+                    password = password,
+                    onSuccess = {
+                        onLoginSuccess() // Berhasil login, pindah ke halaman utama/home
+                    }
+                )
+            },
             modifier = Modifier
                 .fillMaxWidth()
                 .height(50.dp),
