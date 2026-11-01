@@ -47,15 +47,15 @@ fun MapsScreen(
     var query by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf("All Spot") }
 
-    // Lokasi default UMN Gedung C
+
     val umnLocation = LatLng(-6.2575, 106.6185)
 
-    // Lokasi GPS asli dari HP
+
     var realLocation by remember { mutableStateOf<LatLng?>(null) }
     var isLocationPermissionGranted by remember { mutableStateOf(false) }
     var isCameraInitialized by remember { mutableStateOf(false) }
 
-    // Posisi aktif yang dipakai
+
     val currentPosition = realLocation ?: umnLocation
 
     val displayLocation = remember(isGpsBlurEnabled, currentPosition) {
@@ -122,7 +122,7 @@ fun MapsScreen(
         }
     }
 
-    // Geser kamera otomatis pas dapet lokasi asli HP pertama kali
+
     LaunchedEffect(realLocation) {
         if (realLocation != null && !isCameraInitialized) {
             cameraPositionState.animate(
@@ -134,7 +134,7 @@ fun MapsScreen(
 
     Column(Modifier.fillMaxSize().background(AppBackground)) {
 
-        // Top Header
+
         Row(
             Modifier.fillMaxWidth().padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -149,7 +149,7 @@ fun MapsScreen(
             AvatarBadge(size = 32)
         }
 
-        // GPS Blur Badge
+
         Row(
             Modifier
                 .padding(horizontal = 16.dp)
@@ -171,7 +171,7 @@ fun MapsScreen(
 
         Spacer(Modifier.height(10.dp))
 
-        // Search Bar
+
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
@@ -184,7 +184,7 @@ fun MapsScreen(
 
         Spacer(Modifier.height(10.dp))
 
-        // Filter Chips
+
         val filters = listOf("All Spot (18)", "Cafe & Canteen (7)", "Library (3)")
         LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp),
@@ -206,7 +206,7 @@ fun MapsScreen(
 
         Spacer(Modifier.height(10.dp))
 
-        // Google Map Container
+
         Box(
             Modifier
                 .fillMaxWidth()
@@ -219,14 +219,14 @@ fun MapsScreen(
                 cameraPositionState = cameraPositionState,
                 properties = MapProperties(isMyLocationEnabled = isLocationPermissionGranted)
             ) {
-                // 1. Titik tunggal penanda kampus UMN (supaya tidak dobel)
+
                 Marker(
                     state = MarkerState(position = umnLocation),
                     title = "UMN Gedung C",
                     snippet = "Universitas Multimedia Nusantara"
                 )
 
-                // 2. Titik lokasi kamu (bisa berupa lingkaran blur atau marker precise)
+
                 if (isGpsBlurEnabled) {
                     Circle(
                         center = displayLocation,
@@ -243,12 +243,12 @@ fun MapsScreen(
                 }
             }
 
-            // Floating Controls (Tombol GPS / MyLocation yang jelas)
+
             Column(
                 Modifier.align(Alignment.TopEnd).padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                // Tombol GPS untuk kembali ke posisi user secara instan
+
                 FloatingActionButton(
                     onClick = {
                         cameraPositionState.move(CameraUpdateFactory.newLatLngZoom(displayLocation, 16f))
@@ -268,7 +268,7 @@ fun MapsScreen(
                 ) { Icon(Icons.Default.Layers, null, modifier = Modifier.size(18.dp)) }
             }
 
-            // Bottom Status Overlay
+
             Box(
                 Modifier
                     .align(Alignment.BottomCenter)
@@ -285,7 +285,7 @@ fun MapsScreen(
             }
         }
 
-        // Bottom User Detail Card
+
         Card(
             shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
             colors = CardDefaults.cardColors(containerColor = AppSurface),
@@ -352,7 +352,7 @@ fun MapsScreen(
     }
 }
 
-// Fungsi Helper untuk GPS Blur
+
 private fun getBlurredLocation(lat: Double, lng: Double, radiusMeters: Double = 100.0): LatLng {
     val metersPerDegree = 111000.0
     val u = Random.nextDouble()
