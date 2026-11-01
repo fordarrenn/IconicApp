@@ -37,6 +37,9 @@ fun SignupScreen(
 
     val errorMessage by viewModel.errorMessage.collectAsState()
 
+
+    val isEmailError = errorMessage?.contains("Email", ignoreCase = true) == true
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -56,7 +59,7 @@ fun SignupScreen(
             color = PurplePrimaryDark
         )
         Text(
-            text = "Exclusive for Multimedia Nusantara University Students",
+            text = "Multimedia Nusantara University Student Platform",
             fontSize = 11.sp,
             color = TextSecondary
         )
@@ -100,10 +103,11 @@ fun SignupScreen(
         OutlinedTextField(
             value = email,
             onValueChange = { email = it },
-            label = { Text("Student Email (@student.umn.ac.id)") },
+            label = { Text("Email (UMN / Gmail / Yahoo)") },
             leadingIcon = { Icon(Icons.Default.Email, contentDescription = null, tint = PurplePrimary) },
             shape = RoundedCornerShape(16.dp),
             singleLine = true,
+            isError = isEmailError,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
             modifier = Modifier.fillMaxWidth()
         )

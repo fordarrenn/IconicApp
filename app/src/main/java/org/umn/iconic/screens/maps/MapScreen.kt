@@ -1,5 +1,10 @@
 package org.umn.iconic.screens.maps
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Looper
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
@@ -14,16 +19,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import org.umn.iconic.components.*
-import org.umn.iconic.data.MockData
-import org.umn.iconic.ui.theme.*
-
-import com.google.maps.android.compose.*
-import com.google.android.gms.maps.model.LatLng
+import androidx.core.content.ContextCompat
+import com.google.android.gms.location.*
+import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.model.CameraPosition
+import com.google.android.gms.maps.model.LatLng
+import com.google.maps.android.compose.*
+import org.umn.iconic.components.*
+import org.umn.iconic.ui.theme.*
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -36,18 +43,26 @@ fun MapsScreen(
     onOpenChat: (String) -> Unit = {},
     onOpenProfile: (String) -> Unit = {}
 ) {
+    val context = LocalContext.current
     var query by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf("All Spot") }
 
+    // Lokasi default UMN Gedung C
+    val umnLocation = LatLng(-6.2575, 106.6185)
 
-    val realLocation = LatLng(-6.2575, 106.6185)
+    // Lokasi GPS asli dari HP
+    var realLocation by remember { mutableStateOf<LatLng?>(null) }
+    var isLocationPermissionGranted by remember { mutableStateOf(false) }
+    var isCameraInitialized by remember { mutableStateOf(false) }
 
+    // Posisi aktif yang dipakai
+    val currentPosition = realLocation ?: umnLocation
 
-    val displayLocation = remember(isGpsBlurEnabled, realLocation) {
+    val displayLocation = remember(isGpsBlurEnabled, currentPosition) {
         if (isGpsBlurEnabled) {
-            getBlurredLocation(realLocation.latitude, realLocation.longitude)
+            getBlurredLocation(currentPosition.latitude, currentPosition.longitude)
         } else {
-            realLocation
+            currentPosition
         }
     }
 
@@ -55,9 +70,71 @@ fun MapsScreen(
         position = CameraPosition.fromLatLngZoom(displayLocation, 16f)
     }
 
+    val fusedLocationClient = remember { LocationServices.getFusedLocationProviderClient(context) }
+    val locationRequest = remember {
+        LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 3000L)
+            .setMinUpdateIntervalMillis(1000L)
+            .build()
+    }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { permissions ->
+        isLocationPermissionGranted = permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+                permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+    }
+
+    LaunchedEffect(Unit) {
+        val finePermission = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION)
+        val coarsePermission = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION)
+
+        if (finePermission == PackageManager.PERMISSION_GRANTED || coarsePermission == PackageManager.PERMISSION_GRANTED) {
+            isLocationPermissionGranted = true
+        } else {
+            permissionLauncher.launch(
+                arrayOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
+                )
+            )
+        }
+    }
+
+    DisposableEffect(isLocationPermissionGranted) {
+        if (!isLocationPermissionGranted) return@DisposableEffect onDispose {}
+
+        val locationCallback = object : LocationCallback() {
+            override fun onLocationResult(locationResult: LocationResult) {
+                locationResult.lastLocation?.let { location ->
+                    realLocation = LatLng(location.latitude, location.longitude)
+                }
+            }
+        }
+
+        try {
+            fusedLocationClient.requestLocationUpdates(locationRequest, locationCallback, Looper.getMainLooper())
+        } catch (e: SecurityException) {
+            e.printStackTrace()
+        }
+
+        onDispose {
+            fusedLocationClient.removeLocationUpdates(locationCallback)
+        }
+    }
+
+    // Geser kamera otomatis pas dapet lokasi asli HP pertama kali
+    LaunchedEffect(realLocation) {
+        if (realLocation != null && !isCameraInitialized) {
+            cameraPositionState.animate(
+                CameraUpdateFactory.newLatLngZoom(displayLocation, 16f)
+            )
+            isCameraInitialized = true
+        }
+    }
+
     Column(Modifier.fillMaxSize().background(AppBackground)) {
 
-
+        // Top Header
         Row(
             Modifier.fillMaxWidth().padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -66,17 +143,13 @@ fun MapsScreen(
             Spacer(Modifier.width(8.dp))
             Column(Modifier.weight(1f)) {
                 Text("Explore Map", fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                Text(
-                    "• Campus Radar Active • 18 Friends",
-                    fontSize = 10.sp,
-                    color = TextSecondary
-                )
+                Text("• Campus Radar Active • 18 Friends", fontSize = 10.sp, color = TextSecondary)
             }
             IconButton(onClick = {}) { Icon(Icons.Default.Notifications, null) }
             AvatarBadge(size = 32)
         }
 
-
+        // GPS Blur Badge
         Row(
             Modifier
                 .padding(horizontal = 16.dp)
@@ -93,12 +166,12 @@ fun MapsScreen(
                 color = if (isGpsBlurEnabled) PurplePrimaryDark else Color.DarkGray
             )
             Spacer(Modifier.weight(1f))
-            Text("Kampus Gedung C", fontSize = 10.sp, color = TextSecondary)
+            Text(if (isGpsBlurEnabled) "Area Terproteksi" else "Lokasi GPS Asli", fontSize = 10.sp, color = TextSecondary)
         }
 
         Spacer(Modifier.height(10.dp))
 
-
+        // Search Bar
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
@@ -111,7 +184,7 @@ fun MapsScreen(
 
         Spacer(Modifier.height(10.dp))
 
-
+        // Filter Chips
         val filters = listOf("All Spot (18)", "Cafe & Canteen (7)", "Library (3)")
         LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp),
@@ -133,7 +206,7 @@ fun MapsScreen(
 
         Spacer(Modifier.height(10.dp))
 
-
+        // Google Map Container
         Box(
             Modifier
                 .fillMaxWidth()
@@ -144,10 +217,17 @@ fun MapsScreen(
             GoogleMap(
                 modifier = Modifier.fillMaxSize(),
                 cameraPositionState = cameraPositionState,
-                properties = MapProperties(isMyLocationEnabled = false)
+                properties = MapProperties(isMyLocationEnabled = isLocationPermissionGranted)
             ) {
-                if (isGpsBlurEnabled) {
+                // 1. Titik tunggal penanda kampus UMN (supaya tidak dobel)
+                Marker(
+                    state = MarkerState(position = umnLocation),
+                    title = "UMN Gedung C",
+                    snippet = "Universitas Multimedia Nusantara"
+                )
 
+                // 2. Titik lokasi kamu (bisa berupa lingkaran blur atau marker precise)
+                if (isGpsBlurEnabled) {
                     Circle(
                         center = displayLocation,
                         radius = 100.0,
@@ -156,15 +236,6 @@ fun MapsScreen(
                         strokeWidth = 2f
                     )
                 } else {
-
-                    MockData.mapPins.forEach { pin ->
-                        Marker(
-                            state = MarkerState(position = pin.position),
-                            title = pin.label,
-                            snippet = pin.subLabel
-                        )
-                    }
-
                     Marker(
                         state = MarkerState(position = displayLocation),
                         title = "You are here (Precise)"
@@ -172,17 +243,22 @@ fun MapsScreen(
                 }
             }
 
-
+            // Floating Controls (Tombol GPS / MyLocation yang jelas)
             Column(
                 Modifier.align(Alignment.TopEnd).padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                // Tombol GPS untuk kembali ke posisi user secara instan
                 FloatingActionButton(
-                    onClick = {},
-                    containerColor = Color.White,
-                    contentColor = PurplePrimary,
-                    modifier = Modifier.size(40.dp)
-                ) { Icon(Icons.Default.MyLocation, null, modifier = Modifier.size(18.dp)) }
+                    onClick = {
+                        cameraPositionState.move(CameraUpdateFactory.newLatLngZoom(displayLocation, 16f))
+                    },
+                    containerColor = PurplePrimary,
+                    contentColor = Color.White,
+                    modifier = Modifier.size(42.dp)
+                ) {
+                    Icon(Icons.Default.MyLocation, contentDescription = "Center GPS", modifier = Modifier.size(20.dp))
+                }
 
                 FloatingActionButton(
                     onClick = {},
@@ -192,7 +268,7 @@ fun MapsScreen(
                 ) { Icon(Icons.Default.Layers, null, modifier = Modifier.size(18.dp)) }
             }
 
-
+            // Bottom Status Overlay
             Box(
                 Modifier
                     .align(Alignment.BottomCenter)
@@ -209,7 +285,7 @@ fun MapsScreen(
             }
         }
 
-
+        // Bottom User Detail Card
         Card(
             shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
             colors = CardDefaults.cardColors(containerColor = AppSurface),
@@ -276,7 +352,7 @@ fun MapsScreen(
     }
 }
 
-
+// Fungsi Helper untuk GPS Blur
 private fun getBlurredLocation(lat: Double, lng: Double, radiusMeters: Double = 100.0): LatLng {
     val metersPerDegree = 111000.0
     val u = Random.nextDouble()
