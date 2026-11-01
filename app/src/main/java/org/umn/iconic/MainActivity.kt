@@ -52,8 +52,7 @@ class MainActivity : ComponentActivity() {
                         )
                         AuthScreen.SignUp -> SignupScreen(
                             onSignupSuccess = {
-                                // DI SINI PERUBAHANNYA:
-                                // Setelah Sign Up berhasil, pindah ke layar Sign In (Login)
+                                // screen signup mas
                                 currentAuthScreen = AuthScreen.Login
                             },
                             onNavigateToLogin = {
