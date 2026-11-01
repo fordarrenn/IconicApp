@@ -64,10 +64,10 @@ fun SettingsScreen(
     var countdownReminder by remember { mutableStateOf(true) }
 
     Scaffold(
-        containerColor = AppBackground,
+        // containerColor = AppBackground,
         topBar = {
             TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = AppBackground),
+                // colors = TopAppBarDefaults.topAppBarColors(containerColor = AppBackground),
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.Default.ArrowBack, contentDescription = "Back")
@@ -89,8 +89,7 @@ fun SettingsScreen(
         ) {
 
             Card(
-                shape = RoundedCornerShape(12.dp),
-                colors = CardDefaults.cardColors(containerColor = PurplePrimaryLight)
+                shape = RoundedCornerShape(12.dp)
             ) {
                 Row(
                     Modifier.fillMaxWidth().padding(12.dp),
@@ -190,7 +189,7 @@ private fun ToggleRow(
 ) {
     Card(
         shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = AppSurface),
+        // colors = CardDefaults.cardColors(containerColor = AppSurface),
         elevation = CardDefaults.cardElevation(1.dp),
         modifier = Modifier.fillMaxWidth()
     ) {

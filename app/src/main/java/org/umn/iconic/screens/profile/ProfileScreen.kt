@@ -34,7 +34,7 @@ fun ProfileScreen(
     ) {
         Card(
             shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = AppSurface),
+            // colors = CardDefaults.cardColors(containerColor = AppSurface),
             elevation = CardDefaults.cardElevation(1.dp)
         ) {
             Column(Modifier.padding(16.dp)) {
@@ -89,7 +89,7 @@ fun ProfileScreen(
 private fun StatCard(value: String, label: String, modifier: Modifier = Modifier) {
     Card(
         shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = AppSurface),
+        // colors = CardDefaults.cardColors(containerColor = AppSurface),
         elevation = CardDefaults.cardElevation(1.dp),
         modifier = modifier
     ) {
@@ -107,7 +107,7 @@ private fun StatCard(value: String, label: String, modifier: Modifier = Modifier
 private fun MenuRow(icon: ImageVector, label: String) {
     Card(
         shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = AppSurface),
+        // colors = CardDefaults.cardColors(containerColor = AppSurface),
         elevation = CardDefaults.cardElevation(1.dp),
         modifier = Modifier.fillMaxWidth()
     ) {

@@ -28,7 +28,7 @@ private val LightColors = lightColorScheme(
 
 private val DarkColors = darkColorScheme(
     primary            = PurplePrimary,
-    onPrimary          = Color.White,
+    onPrimary          = Color.Black,
     primaryContainer   = PurplePrimaryDark,
     onPrimaryContainer = PurplePrimaryLight,
     secondary          = PurplePrimaryLight,

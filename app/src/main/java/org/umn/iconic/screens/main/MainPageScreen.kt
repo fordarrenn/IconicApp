@@ -61,10 +61,10 @@ fun MainPageScreen() {
     }
 
     Scaffold(
-        containerColor = AppBackground,
+        // containerColor = AppBackground,
         topBar = {
             TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = AppBackground),
+                // colors = TopAppBarDefaults.topAppBarColors(containerColor = AppBackground),
                 title = { IconicLogo() },
                 actions = {
                     IconButton(onClick = {}) {
