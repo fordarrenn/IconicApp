@@ -3,20 +3,21 @@ package org.umn.iconic.screens.authentication
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.firestore.FirebaseFirestore
+import io.github.jan.supabase.gotrue.auth
+import io.github.jan.supabase.gotrue.providers.builtin.Email
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import org.umn.iconic.network.SupabaseNetwork
 
 class AuthViewModel(application: Application) : AndroidViewModel(application) {
-    private val auth: FirebaseAuth = FirebaseAuth.getInstance()
-    private val firestore: FirebaseFirestore = FirebaseFirestore.getInstance()
 
     private val _errorMessage = MutableStateFlow<String?>(null)
     val errorMessage: StateFlow<String?> = _errorMessage
 
-    // Domain email yang diizinkan untuk registrasi & login
+
     private val allowedDomains = listOf(
         "@student.umn.ac.id",
         "@gmail.com",
@@ -28,7 +29,7 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
         return allowedDomains.any { domain -> email.endsWith(domain, ignoreCase = true) }
     }
 
-    // 1. Fungsi untuk Mendaftar Akun Baru (Sign Up)
+
     fun registerUser(
         name: String,
         studentId: String,
@@ -41,55 +42,49 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
         val cleanEmail = email.trim()
         val cleanPassword = password.trim()
 
-        // Validasi 1: Kelengkapan input
+
         if (cleanName.isBlank() || cleanStudentId.isBlank() || cleanEmail.isBlank() || cleanPassword.isBlank()) {
             _errorMessage.value = "Semua kolom harus diisi!"
             return
         }
 
-        // Validasi 2: Cek apakah domain email termasuk (UMN, Gmail, atau Yahoo)
+
         if (!isValidEmailDomain(cleanEmail)) {
             _errorMessage.value = "Email harus menggunakan domain @student.umn.ac.id, @gmail.com, atau @yahoo.com"
-            return // Mencegah pendaftaran jika domain di luar daftar
+            return
         }
 
-        // Validasi 3: Keamanan Password Minimum
+
         if (cleanPassword.length < 6) {
             _errorMessage.value = "Password minimal 6 karakter!"
             return
         }
 
         viewModelScope.launch {
-            auth.createUserWithEmailAndPassword(cleanEmail, cleanPassword)
-                .addOnSuccessListener { authResult ->
-                    val uid = authResult.user?.uid ?: ""
+            try {
+                _errorMessage.value = null
 
-                    val userProfile = hashMapOf(
-                        "uid" to uid,
-                        "name" to cleanName,
-                        "studentId" to cleanStudentId,
-                        "email" to cleanEmail
-                    )
 
-                    firestore.collection("users").document(uid)
-                        .set(userProfile)
-                        .addOnCompleteListener { task ->
-                            if (task.isSuccessful) {
-                                auth.signOut()
-                                _errorMessage.value = null
-                                onSuccess()
-                            } else {
-                                _errorMessage.value = "Gagal menyimpan data ke Firestore: ${task.exception?.localizedMessage}"
-                            }
-                        }
+                SupabaseNetwork.client.auth.signUpWith(Email) {
+                    this.email = cleanEmail
+                    this.password = cleanPassword
+
+                    this.data = buildJsonObject {
+                        put("full_name", cleanName)
+                        put("student_id", cleanStudentId)
+                    }
                 }
-                .addOnFailureListener { e ->
-                    _errorMessage.value = "Gagal mendaftar: ${e.localizedMessage}"
-                }
+
+
+                onSuccess()
+
+            } catch (e: Exception) {
+                _errorMessage.value = "Gagal mendaftar: ${e.localizedMessage ?: "Terjadi kesalahan"}"
+            }
         }
     }
 
-    // 2. Fungsi untuk Masuk (Sign In / Login)
+
     fun loginUser(
         email: String,
         password: String,
@@ -109,14 +104,20 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         viewModelScope.launch {
-            auth.signInWithEmailAndPassword(cleanEmail, cleanPassword)
-                .addOnSuccessListener {
-                    _errorMessage.value = null
-                    onSuccess()
+            try {
+                _errorMessage.value = null
+
+
+                SupabaseNetwork.client.auth.signInWith(Email) {
+                    this.email = cleanEmail
+                    this.password = cleanPassword
                 }
-                .addOnFailureListener { e ->
-                    _errorMessage.value = "Gagal login: ${e.localizedMessage}"
-                }
+
+                onSuccess()
+
+            } catch (e: Exception) {
+                _errorMessage.value = "Gagal login: ${e.localizedMessage ?: "Periksa kembali email dan password Anda"}"
+            }
         }
     }
 }
