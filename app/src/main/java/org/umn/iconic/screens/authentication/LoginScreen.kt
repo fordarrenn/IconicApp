@@ -1,45 +1,114 @@
-    package org.umn.iconic.screens.authentication
 
-    import androidx.compose.foundation.background
-    import androidx.compose.foundation.layout.*
-    import androidx.compose.foundation.shape.RoundedCornerShape
-    import androidx.compose.material.icons.Icons
-    import androidx.compose.material.icons.filled.Email
-    import androidx.compose.material.icons.filled.Lock
-    import androidx.compose.material3.*
-    import androidx.compose.runtime.*
-    import androidx.compose.ui.Alignment
-    import androidx.compose.ui.Modifier
-    import androidx.compose.ui.text.font.FontWeight
-    import androidx.compose.ui.text.input.PasswordVisualTransformation
-    import androidx.compose.ui.unit.dp
-    import androidx.compose.ui.unit.sp
-    import androidx.lifecycle.viewmodel.compose.viewModel
-    import org.umn.iconic.components.IconicLogo
-    import org.umn.iconic.ui.theme.*
+package org.umn.iconic.screens.authentication
 
-    @OptIn(ExperimentalMaterial3Api::class)
-    @Composable
-    fun LoginScreen(
-        viewModel: AuthViewModel = viewModel(), // 1. Tambahkan parameter ViewModel
-        onLoginSuccess: () -> Unit,
-        onNavigateToSignup: () -> Unit
+import android.view.inputmethod.InputMethodManager
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.delay
+import org.umn.iconic.components.IconicLogo
+import org.umn.iconic.ui.theme.*
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
+@Composable
+fun LoginScreen(
+    viewModel: AuthViewModel = viewModel(),
+    initialEmail: String = "",
+    onLoginSuccess: () -> Unit,
+    onNavigateToSignup: () -> Unit
+) {
+    var email by remember(initialEmail) {
+        mutableStateOf(initialEmail)
+    }
+    var password by remember {
+        mutableStateOf("")
+    }
+
+    val errorMessage by viewModel.errorMessage.collectAsState()
+    val scrollState = rememberScrollState()
+    val density = LocalDensity.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val view = LocalView.current
+    val context = LocalContext.current
+
+    // True only while the Android software keyboard is visible.
+    val imeVisible = WindowInsets.ime.getBottom(density) > 0
+
+    var emailFocused by remember { mutableStateOf(false) }
+    var passwordFocused by remember { mutableStateOf(false) }
+
+    val emailBringIntoViewRequester = remember {
+        BringIntoViewRequester()
+    }
+    val passwordBringIntoViewRequester = remember {
+        BringIntoViewRequester()
+    }
+
+    LaunchedEffect(Unit) {
+        viewModel.clearError()
+    }
+
+    // Keep the focused field visible only while the keyboard is open.
+    LaunchedEffect(imeVisible, emailFocused) {
+        if (imeVisible && emailFocused) {
+            emailBringIntoViewRequester.bringIntoView()
+        }
+    }
+
+    LaunchedEffect(imeVisible, passwordFocused) {
+        if (imeVisible && passwordFocused) {
+            passwordBringIntoViewRequester.bringIntoView()
+        }
+    }
+
+    // Restore the original scroll position when the keyboard closes.
+    LaunchedEffect(imeVisible) {
+        if (!imeVisible) {
+            scrollState.scrollTo(0)
+        }
+    }
+
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .imePadding()
+            .background(AppBackground)
     ) {
-        var email by remember { mutableStateOf("") }
-        var password by remember { mutableStateOf("") }
-
-        // 2. Tangkap pesan error dari ViewModel
-        val errorMessage by viewModel.errorMessage.collectAsState()
-
         Column(
             modifier = Modifier
-                .fillMaxSize()
-                .background(AppBackground)
+                .fillMaxWidth()
+                .verticalScroll(scrollState)
+                .heightIn(min = maxHeight)
                 .padding(24.dp),
+
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            // Logo Aplikasi
             IconicLogo()
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -50,6 +119,7 @@
                 fontWeight = FontWeight.Bold,
                 color = PurplePrimaryDark
             )
+
             Text(
                 text = "Connect with UMN peers instantly",
                 fontSize = 12.sp,
@@ -58,7 +128,6 @@
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // 3. Tampilkan pesan error jika login gagal / input kosong
             errorMessage?.let { msg ->
                 Text(
                     text = msg,
@@ -68,63 +137,136 @@
                 )
             }
 
-            // Input Email UMN
+            // EMAIL INPUT
             OutlinedTextField(
                 value = email,
-                onValueChange = { email = it },
-                label = { Text("Student Email (@umn.ac.id)") },
-                leadingIcon = { Icon(Icons.Default.Email, contentDescription = null, tint = PurplePrimary) },
+                onValueChange = {
+                    email = it
+                },
+                label = {
+                    Text("Student Email (@umn.ac.id)")
+                },
+                leadingIcon = {
+                    Icon(
+                        Icons.Default.Email,
+                        contentDescription = null,
+                        tint = PurplePrimary
+                    )
+                },
                 shape = RoundedCornerShape(16.dp),
                 singleLine = true,
-                modifier = Modifier.fillMaxWidth()
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Email,
+                    imeAction = ImeAction.Next
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .bringIntoViewRequester(emailBringIntoViewRequester)
+                    .onFocusChanged { focusState ->
+                        emailFocused = focusState.isFocused
+
+                        if (focusState.isFocused) {
+                            view.post {
+                                val imm = context.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as InputMethodManager
+                                imm.showSoftInput(view, InputMethodManager.SHOW_FORCED)
+                            }
+                        }
+                    }
             )
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Input Password
+            // PASSWORD INPUT
             OutlinedTextField(
                 value = password,
-                onValueChange = { password = it },
-                label = { Text("Password") },
-                leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null, tint = PurplePrimary) },
+                onValueChange = {
+                    password = it
+                },
+                label = {
+                    Text("Password")
+                },
+                leadingIcon = {
+                    Icon(
+                        Icons.Default.Lock,
+                        contentDescription = null,
+                        tint = PurplePrimary
+                    )
+                },
                 visualTransformation = PasswordVisualTransformation(),
                 shape = RoundedCornerShape(16.dp),
                 singleLine = true,
-                modifier = Modifier.fillMaxWidth()
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Password,
+                    imeAction = ImeAction.Done
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .bringIntoViewRequester(passwordBringIntoViewRequester)
+                    .onFocusChanged { focusState ->
+                        passwordFocused = focusState.isFocused
+
+                        if (focusState.isFocused) {
+                            view.post {
+                                val imm = context.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as InputMethodManager
+                                imm.showSoftInput(view, InputMethodManager.SHOW_FORCED)
+                            }
+                        }
+                    }
             )
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // 4. Tombol Login dihubungkan ke fungsi loginUser di ViewModel
+            // LOGIN BUTTON
             Button(
                 onClick = {
                     viewModel.loginUser(
                         email = email,
                         password = password,
-                        onSuccess = {
-                            onLoginSuccess() // Berhasil login, pindah ke halaman utama/home
-                        }
+                        onSuccess = onLoginSuccess
                     )
                 },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(50.dp),
                 shape = RoundedCornerShape(25.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = PurplePrimary)
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = PurplePrimary
+                )
             ) {
-                Text("Log In", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    "Log In",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold
+                )
             }
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Tombol Pindah ke Sign Up
+            // SIGNUP NAVIGATION
             Row(
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Don't have an account?", fontSize = 12.sp, color = TextSecondary)
-                TextButton(onClick = { onNavigateToSignup() }) {
-                    Text("Sign Up", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = PurplePrimary)
+                Text(
+                    "Don't have an account?",
+                    fontSize = 12.sp,
+                    color = TextSecondary
+                )
+
+                TextButton(
+                    onClick = {
+                        keyboardController?.hide()
+                        viewModel.clearError()
+                        onNavigateToSignup()
+                    }
+                ) {
+                    Text(
+                        "Sign Up",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = PurplePrimary
+                    )
                 }
             }
         }
     }
+}
