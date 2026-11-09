@@ -3,6 +3,9 @@ package org.umn.iconic.network
 import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.gotrue.Auth
 import io.github.jan.supabase.postgrest.Postgrest
+import io.github.jan.supabase.storage.Storage
+import io.github.jan.supabase.serializer.KotlinXSerializer
+import kotlinx.serialization.json.Json
 
 object SupabaseNetwork {
     val client = createSupabaseClient(
@@ -11,5 +14,12 @@ object SupabaseNetwork {
     ) {
         install(Auth)
         install(Postgrest)
+        install(Storage)
+
+        // Pengaman format data
+        defaultSerializer = KotlinXSerializer(Json {
+            ignoreUnknownKeys = true
+            isLenient = true
+        })
     }
 }
