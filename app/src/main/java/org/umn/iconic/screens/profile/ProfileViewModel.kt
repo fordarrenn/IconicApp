@@ -16,17 +16,21 @@ import org.umn.iconic.data.UserProfile
 import org.umn.iconic.network.SupabaseNetwork
 import java.io.File
 import java.io.FileOutputStream
+import io.github.jan.supabase.gotrue.auth
+import android.util.Log
+
 
 class ProfileViewModel(context: Context) : ViewModel() {
 
     private val dao = AppDatabase.getDatabase(context).userProfileDao()
 
-    private val currentUserId = "66b34917-e040-482b-9120-061a5962b3c8"
+    private val currentUserId: String = SupabaseNetwork.client.auth.currentUserOrNull()?.id ?: ""
 
     var userProfile by mutableStateOf<UserProfile?>(null)
     var isUploadingPhoto by mutableStateOf(false)
 
     init {
+        Log.d("CEK_USER_ID", "ID User yang sedang login saat ini: $currentUserId")
         loadProfile()
     }
 
@@ -38,9 +42,9 @@ class ProfileViewModel(context: Context) : ViewModel() {
                 } else {
                     userProfile = UserProfile(
                         id = currentUserId,
-                        name = "Jocellyn",
-                        email = "jocellyn@umn.ac.id",
-                        major = "Informatics"
+                        name = "Login page BYPASSED (jgn upload foto plis)",
+                        email = "-",
+                        major = "-"
                     )
                 }
             }
