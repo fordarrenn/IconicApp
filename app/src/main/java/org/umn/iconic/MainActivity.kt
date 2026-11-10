@@ -42,7 +42,7 @@ class MainActivity : ComponentActivity() {
         setContent {
 
             var isLoggedIn by remember {
-                mutableStateOf(true)
+                mutableStateOf(false)
             }
 
             var currentAuthScreen by remember {
