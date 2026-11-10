@@ -2,23 +2,20 @@ package org.umn.iconic.screens.profile
 
 import android.content.Context
 import android.net.Uri
+import android.util.Log
+import android.widget.Toast
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.jan.supabase.gotrue.auth
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.storage.storage
-import io.github.jan.supabase.storage.upload
 import kotlinx.coroutines.launch
 import org.umn.iconic.data.AppDatabase
 import org.umn.iconic.data.UserProfile
 import org.umn.iconic.network.SupabaseNetwork
-import java.io.File
-import java.io.FileOutputStream
-import io.github.jan.supabase.gotrue.auth
-import android.util.Log
-
 
 class ProfileViewModel(context: Context) : ViewModel() {
 
@@ -30,7 +27,7 @@ class ProfileViewModel(context: Context) : ViewModel() {
     var isUploadingPhoto by mutableStateOf(false)
 
     init {
-        Log.d("CEK_USER_ID", "ID User yang sedang login saat ini: $currentUserId")
+        Log.d("CEK_USER_ID", "ID User saat ini: $currentUserId")
         loadProfile()
     }
 
@@ -60,31 +57,47 @@ class ProfileViewModel(context: Context) : ViewModel() {
                     dao.saveProfile(it)
                 }
             } catch (e: Exception) {
-                e.printStackTrace()
+                Log.e("SUPABASE_ERROR", "Gagal load profile: ${e.message}")
             }
         }
     }
 
     fun uploadPhoto(uri: Uri, context: Context) {
+        if (currentUserId.isBlank()) {
+            Log.e("UPLOAD_DEBUG", "Gagal upload: currentUserId kosong! Silakan login dulu.")
+            Toast.makeText(context, "Gagal: Anda belum login (Mode Bypass)", Toast.LENGTH_LONG).show()
+            return
+        }
+
         isUploadingPhoto = true
         viewModelScope.launch {
             try {
                 val inputStream = context.contentResolver.openInputStream(uri)
-                val tempFile = File.createTempFile("profile", ".jpg", context.cacheDir)
-                val outputStream = FileOutputStream(tempFile)
-                inputStream?.copyTo(outputStream)
+                val bytes = inputStream?.readBytes()
                 inputStream?.close()
-                outputStream.close()
 
-                val fileName = "$currentUserId.jpg"
+                if (bytes == null) {
+                    Log.e("UPLOAD_DEBUG", "Gagal membaca gambar dari URI")
+                    Toast.makeText(context, "Gagal membaca gambar", Toast.LENGTH_SHORT).show()
+                    isUploadingPhoto = false
+                    return@launch
+                }
 
-                SupabaseNetwork.client.storage.from("avatars").upload(fileName, tempFile, upsert = true)
+                val fileName = "$currentUserId-${System.currentTimeMillis()}.jpg"
+                Log.d("UPLOAD_DEBUG", "Mulai upload ke Supabase: $fileName")
+
+                SupabaseNetwork.client.storage.from("avatars").upload(fileName, bytes, upsert = true)
 
                 val publicUrl = SupabaseNetwork.client.storage.from("avatars").publicUrl(fileName)
+                Log.d("UPLOAD_DEBUG", "Upload sukses! URL: $publicUrl")
 
                 saveProfileToDbAndSupabase(photoUrl = publicUrl)
 
+                Toast.makeText(context, "Foto berhasil diunggah!", Toast.LENGTH_SHORT).show()
+
             } catch (e: Exception) {
+                Log.e("UPLOAD_DEBUG", "Gagal Upload: ${e.message}")
+                Toast.makeText(context, "Gagal upload: ${e.message}", Toast.LENGTH_LONG).show()
                 e.printStackTrace()
             } finally {
                 isUploadingPhoto = false
@@ -97,10 +110,10 @@ class ProfileViewModel(context: Context) : ViewModel() {
 
         viewModelScope.launch {
             dao.saveProfile(updatedProfile)
-
             try {
                 SupabaseNetwork.client.postgrest["profiles"].upsert(updatedProfile)
             } catch (e: Exception) {
+                Log.e("SUPABASE_ERROR", "Gagal simpan ke tabel profiles: ${e.message}")
                 e.printStackTrace()
             }
         }

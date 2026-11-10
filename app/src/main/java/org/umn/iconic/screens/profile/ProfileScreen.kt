@@ -1,6 +1,10 @@
 package org.umn.iconic.screens.profile
 
+import android.app.Activity
+import android.content.Intent
 import android.net.Uri
+import android.util.Log
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -25,10 +29,13 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.FileProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
+import com.yalantis.ucrop.UCrop
 import org.umn.iconic.components.TagChip
 import org.umn.iconic.ui.theme.*
+import java.io.File
 
 @Composable
 fun ProfileScreen(
@@ -49,10 +56,55 @@ fun ProfileScreen(
 
     val profile = viewModel.userProfile
 
-    val launcher = rememberLauncherForActivityResult(
+    val cropLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK && result.data != null) {
+            val croppedUri = UCrop.getOutput(result.data!!)
+            if (croppedUri != null) {
+                Log.d("CROP_DEBUG", "Crop berhasil, URI: $croppedUri")
+                viewModel.uploadPhoto(croppedUri, context)
+            } else {
+                Log.e("CROP_DEBUG", "Crop berhasil tapi URI null")
+                Toast.makeText(context, "Gagal mengambil gambar hasil crop", Toast.LENGTH_SHORT).show()
+            }
+        } else if (result.resultCode == UCrop.RESULT_ERROR) {
+            val error = UCrop.getError(result.data!!)
+            Log.e("CROP_DEBUG", "Crop Error: ${error?.message}")
+            Toast.makeText(context, "Crop Error: ${error?.message}", Toast.LENGTH_LONG).show()
+        } else {
+            Log.d("CROP_DEBUG", "Crop dibatalkan user")
+        }
+    }
+
+    val pickImageLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
-        uri?.let { viewModel.uploadPhoto(it, context) }
+        uri?.let {
+            val tempFile = File(context.cacheDir, "cropped_${System.currentTimeMillis()}.jpg")
+            val destinationUri = FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                tempFile
+            )
+
+            val cropIntent = UCrop.of(it, destinationUri)
+                .withAspectRatio(1f, 1f)
+                .withMaxResultSize(500, 500)
+                .withOptions(UCrop.Options().apply {
+                    setToolbarTitle("Atur Foto Profil")
+                    setToolbarColor(android.graphics.Color.parseColor("#7C3AED"))
+                    setHideBottomControls(false)
+                    setCircleDimmedLayer(true)
+                })
+                .getIntent(context)
+
+            cropIntent.setClass(context, CustomUCropActivity::class.java)
+            cropIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            cropIntent.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+
+            cropLauncher.launch(cropIntent)
+        }
     }
 
     Column(
@@ -79,7 +131,7 @@ fun ProfileScreen(
                                 modifier = Modifier
                                     .size(56.dp)
                                     .clip(CircleShape)
-                                    .clickable { launcher.launch("image/*") }
+                                    .clickable { pickImageLauncher.launch("image/*") }
                             )
                         }
                         Icon(

@@ -72,6 +72,9 @@ dependencies {
     implementation("io.coil-kt.coil3:coil-compose:3.4.0")
     implementation("io.coil-kt.coil3:coil-network-okhttp:3.4.0")
 
+    implementation("com.github.yalantis:ucrop:2.2.10")
+    implementation("androidx.appcompat:appcompat:1.7.0")
+
 
     testImplementation(libs.junit)
     androidTestImplementation(platform(libs.androidx.compose.bom))
