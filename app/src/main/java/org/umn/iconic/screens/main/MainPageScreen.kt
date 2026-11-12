@@ -23,48 +23,30 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.delay
 import org.umn.iconic.components.*
 import org.umn.iconic.data.FlashCard
-import org.umn.iconic.data.MockData
 import org.umn.iconic.ui.theme.*
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MainPageScreen() {
-    var filter by remember { mutableStateOf(MockData.flashFilters.first()) }
-    var cardsList by remember { mutableStateOf(MockData.flashCards) }
-
-    var currentCardIndex by remember { mutableStateOf(0) }
-    var showCreateSheet by remember { mutableStateOf(false) }
-    var matchBannerMessage by remember { mutableStateOf<String?>(null) }
-
-    // 💡 State baru untuk mengontrol Bottom Sheet Icebreaker
-    var showIcebreakerSheet by remember { mutableStateOf(false) }
-    var selectedIcebreakerCard by remember { mutableStateOf<FlashCard?>(null) }
-
-    val currentCard = cardsList.getOrNull(currentCardIndex)
+fun MainPageScreen(
+    viewModel: MainPageViewModel = viewModel()
+) {
     val scrollState = rememberScrollState()
 
-
-    LaunchedEffect(matchBannerMessage) {
-        if (matchBannerMessage != null) {
+    // Menghilangkan banner otomatis setelah 3 detik
+    LaunchedEffect(viewModel.matchBannerMessage) {
+        if (viewModel.matchBannerMessage != null) {
             delay(3000)
-            matchBannerMessage = null
-        }
-    }
-
-    fun nextCard() {
-        if (cardsList.isNotEmpty()) {
-            currentCardIndex = (currentCardIndex + 1) % cardsList.size
+            viewModel.dismissBanner()
         }
     }
 
     Scaffold(
-        // containerColor = AppBackground,
         topBar = {
             TopAppBar(
-                // colors = TopAppBarDefaults.topAppBarColors(containerColor = AppBackground),
                 title = { IconicLogo() },
                 actions = {
                     IconButton(onClick = {}) {
@@ -97,13 +79,13 @@ fun MainPageScreen() {
             ) {
                 PrivacyBlurPill()
 
-
+                // Filter Chips
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(MockData.flashFilters) { f ->
-                        val selected = filter == f
+                    items(viewModel.availableFilters) { f ->
+                        val selected = viewModel.selectedFilter == f
                         FilterChip(
                             selected = selected,
-                            onClick = { filter = f },
+                            onClick = { viewModel.selectFilter(f) },
                             label = { Text(f, fontSize = 11.sp) },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = PurplePrimary,
@@ -112,7 +94,6 @@ fun MainPageScreen() {
                         )
                     }
                 }
-
 
                 Row(
                     Modifier.fillMaxWidth(),
@@ -124,24 +105,24 @@ fun MainPageScreen() {
                         Spacer(Modifier.width(6.dp))
                         Text("Flash Match", fontWeight = FontWeight.Bold, fontSize = 14.sp)
                     }
-                    TagChip("${cardsList.size + 10} Online", containerColor = SuccessGreen.copy(alpha = 0.15f), contentColor = SuccessGreen)
+                    TagChip(
+                        "${viewModel.cardsList.size + 10} Online",
+                        containerColor = SuccessGreen.copy(alpha = 0.15f),
+                        contentColor = SuccessGreen
+                    )
                 }
 
-                LookingForSomeoneCard(onCreateClick = { showCreateSheet = true })
+                LookingForSomeoneCard(onCreateClick = { viewModel.openCreateSheet() })
 
                 WalledGardenInfoCard()
 
-
-                if (currentCard != null) {
-                    FlashCardPreview(currentCard)
+                val activeCard = viewModel.currentCard
+                if (activeCard != null) {
+                    FlashCardPreview(activeCard)
 
                     FlashActionRow(
-                        onSkip = { nextCard() },
-                        onMatch = {
-                            // 💡 Saat tombol Flash Icebreaker ditekan, buka Bottom Sheet Icebreaker
-                            selectedIcebreakerCard = currentCard
-                            showIcebreakerSheet = true
-                        }
+                        onSkip = { viewModel.nextCard() },
+                        onMatch = { viewModel.openIcebreaker(activeCard) }
                     )
                 } else {
                     Box(
@@ -155,9 +136,9 @@ fun MainPageScreen() {
                 Spacer(Modifier.height(24.dp))
             }
 
-
+            // Banner Notifikasi
             AnimatedVisibility(
-                visible = matchBannerMessage != null,
+                visible = viewModel.matchBannerMessage != null,
                 enter = slideInVertically(initialOffsetY = { -it }) + fadeIn(),
                 exit = slideOutVertically(targetOffsetY = { -it }) + fadeOut(),
                 modifier = Modifier
@@ -180,13 +161,13 @@ fun MainPageScreen() {
                             Icon(Icons.Default.Bolt, null, tint = WarningAmber, modifier = Modifier.size(20.dp))
                             Spacer(Modifier.width(10.dp))
                             Text(
-                                text = matchBannerMessage ?: "",
+                                text = viewModel.matchBannerMessage ?: "",
                                 color = Color.White,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 13.sp
                             )
                         }
-                        TextButton(onClick = { matchBannerMessage = null }) {
+                        TextButton(onClick = { viewModel.dismissBanner() }) {
                             Text("Chat", color = WarningAmber, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         }
                     }
@@ -195,32 +176,30 @@ fun MainPageScreen() {
         }
     }
 
-    if (showCreateSheet) {
+    // Modal Buat Flash Match
+    if (viewModel.showCreateSheet) {
         CreateFlashMatchModal(
-            onDismiss = { showCreateSheet = false },
-            onCreate = { newCard ->
-                cardsList = listOf(newCard) + cardsList
-                currentCardIndex = 0
-                showCreateSheet = false
+            onDismiss = { viewModel.closeCreateSheet() },
+            onCreate = { title, location ->
+                viewModel.createNewFlashMatch(title, location)
             }
         )
     }
 
-
-    if (showIcebreakerSheet && selectedIcebreakerCard != null) {
+    // Bottom Sheet Icebreaker
+    val selectedCard = viewModel.selectedIcebreakerCard
+    if (viewModel.showIcebreakerSheet && selectedCard != null) {
         IcebreakerBottomSheet(
-            card = selectedIcebreakerCard!!,
-            onDismiss = { showIcebreakerSheet = false },
+            card = selectedCard,
+            onDismiss = { viewModel.closeIcebreaker() },
             onSelectTemplate = { message ->
-                matchBannerMessage = "⚡ Icebreaker terkirim ke ${selectedIcebreakerCard!!.name}"
-                showIcebreakerSheet = false
-                nextCard()
+                viewModel.sendIcebreaker(message)
             }
         )
     }
 }
 
-
+// --- Komponen Pendukung Tampilan (UI-only) ---
 
 @Composable
 private fun PrivacyBlurPill() {
@@ -387,7 +366,6 @@ private fun FlashActionRow(
     }
 }
 
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun IcebreakerBottomSheet(
@@ -457,7 +435,7 @@ private fun IcebreakerBottomSheet(
 @Composable
 private fun CreateFlashMatchModal(
     onDismiss: () -> Unit,
-    onCreate: (FlashCard) -> Unit
+    onCreate: (String, String) -> Unit
 ) {
     var title by remember { mutableStateOf("") }
     var location by remember { mutableStateOf("Kantin C") }
@@ -489,22 +467,7 @@ private fun CreateFlashMatchModal(
         },
         confirmButton = {
             Button(
-                onClick = {
-                    if (title.isNotBlank()) {
-                        onCreate(
-                            FlashCard(
-                                name = "You",
-                                age = 20,
-                                badge = "TI '24",
-                                distance = "~100m",
-                                location = location,
-                                title = title,
-                                slotsRemaining = "1 Slot Left",
-                                tags = listOf("#FlashMatch", "#UMN")
-                            )
-                        )
-                    }
-                },
+                onClick = { onCreate(title, location) },
                 colors = ButtonDefaults.buttonColors(containerColor = PurplePrimary)
             ) { Text("Post") }
         },

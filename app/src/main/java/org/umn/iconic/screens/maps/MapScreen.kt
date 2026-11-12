@@ -24,43 +24,30 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.google.android.gms.location.*
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.model.CameraPosition
-import com.google.android.gms.maps.model.LatLng
 import com.google.maps.android.compose.*
 import org.umn.iconic.components.*
 import org.umn.iconic.ui.theme.*
-import kotlin.math.cos
-import kotlin.math.sin
-import kotlin.math.sqrt
-import kotlin.random.Random
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MapsScreen(
     isGpsBlurEnabled: Boolean,
     onOpenChat: (String) -> Unit = {},
-    onOpenProfile: (String) -> Unit = {}
+    onOpenProfile: (String) -> Unit = {},
+    viewModel: MapsViewModel = viewModel() // Menggunakan MapsViewModel
 ) {
     val context = LocalContext.current
-    var query by remember { mutableStateOf("") }
-    var filter by remember { mutableStateOf("All Spot") }
-
-
-    val umnLocation = LatLng(-6.2575, 106.6185)
-
-
-    var realLocation by remember { mutableStateOf<LatLng?>(null) }
-    var isLocationPermissionGranted by remember { mutableStateOf(false) }
     var isCameraInitialized by remember { mutableStateOf(false) }
 
-
-    val currentPosition = realLocation ?: umnLocation
+    val currentPosition = viewModel.realLocation ?: viewModel.umnLocation
 
     val displayLocation = remember(isGpsBlurEnabled, currentPosition) {
         if (isGpsBlurEnabled) {
-            getBlurredLocation(currentPosition.latitude, currentPosition.longitude)
+            viewModel.getBlurredLocation(currentPosition.latitude, currentPosition.longitude)
         } else {
             currentPosition
         }
@@ -80,8 +67,9 @@ fun MapsScreen(
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
     ) { permissions ->
-        isLocationPermissionGranted = permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+        val granted = permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
                 permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        viewModel.setLocationPermissionGranted(granted)
     }
 
     LaunchedEffect(Unit) {
@@ -89,7 +77,7 @@ fun MapsScreen(
         val coarsePermission = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION)
 
         if (finePermission == PackageManager.PERMISSION_GRANTED || coarsePermission == PackageManager.PERMISSION_GRANTED) {
-            isLocationPermissionGranted = true
+            viewModel.setLocationPermissionGranted(true)
         } else {
             permissionLauncher.launch(
                 arrayOf(
@@ -100,13 +88,13 @@ fun MapsScreen(
         }
     }
 
-    DisposableEffect(isLocationPermissionGranted) {
-        if (!isLocationPermissionGranted) return@DisposableEffect onDispose {}
+    DisposableEffect(viewModel.isLocationPermissionGranted) {
+        if (!viewModel.isLocationPermissionGranted) return@DisposableEffect onDispose {}
 
         val locationCallback = object : LocationCallback() {
             override fun onLocationResult(locationResult: LocationResult) {
                 locationResult.lastLocation?.let { location ->
-                    realLocation = LatLng(location.latitude, location.longitude)
+                    viewModel.updateRealLocation(com.google.android.gms.maps.model.LatLng(location.latitude, location.longitude))
                 }
             }
         }
@@ -122,9 +110,8 @@ fun MapsScreen(
         }
     }
 
-
-    LaunchedEffect(realLocation) {
-        if (realLocation != null && !isCameraInitialized) {
+    LaunchedEffect(viewModel.realLocation) {
+        if (viewModel.realLocation != null && !isCameraInitialized) {
             cameraPositionState.animate(
                 CameraUpdateFactory.newLatLngZoom(displayLocation, 16f)
             )
@@ -134,7 +121,7 @@ fun MapsScreen(
 
     Column(Modifier.fillMaxSize().background(AppBackground)) {
 
-
+        // Top Bar
         Row(
             Modifier.fillMaxWidth().padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -149,7 +136,7 @@ fun MapsScreen(
             AvatarBadge(size = 32)
         }
 
-
+        // GPS Blur Status Pill
         Row(
             Modifier
                 .padding(horizontal = 16.dp)
@@ -171,10 +158,10 @@ fun MapsScreen(
 
         Spacer(Modifier.height(10.dp))
 
-
+        // Search Field
         OutlinedTextField(
-            value = query,
-            onValueChange = { query = it },
+            value = viewModel.searchQuery,
+            onValueChange = { viewModel.updateSearchQuery(it) },
             placeholder = { Text("Find a hangout spot, building, or friend...", fontSize = 12.sp) },
             leadingIcon = { Icon(Icons.Default.Search, null) },
             shape = RoundedCornerShape(28.dp),
@@ -184,17 +171,18 @@ fun MapsScreen(
 
         Spacer(Modifier.height(10.dp))
 
-
+        // Filters
         val filters = listOf("All Spot (18)", "Cafe & Canteen (7)", "Library (3)")
         LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             items(filters) { f ->
-                val selected = filter == f.substringBefore(" (")
+                val filterName = f.substringBefore(" (")
+                val selected = viewModel.selectedFilter == filterName
                 FilterChip(
                     selected = selected,
-                    onClick = { filter = f.substringBefore(" (") },
+                    onClick = { viewModel.selectFilter(filterName) },
                     label = { Text(f, fontSize = 11.sp) },
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = PurplePrimary,
@@ -206,7 +194,7 @@ fun MapsScreen(
 
         Spacer(Modifier.height(10.dp))
 
-
+        // Google Map Container
         Box(
             Modifier
                 .fillMaxWidth()
@@ -217,15 +205,13 @@ fun MapsScreen(
             GoogleMap(
                 modifier = Modifier.fillMaxSize(),
                 cameraPositionState = cameraPositionState,
-                properties = MapProperties(isMyLocationEnabled = isLocationPermissionGranted)
+                properties = MapProperties(isMyLocationEnabled = viewModel.isLocationPermissionGranted)
             ) {
-
                 Marker(
-                    state = MarkerState(position = umnLocation),
+                    state = MarkerState(position = viewModel.umnLocation),
                     title = "UMN Gedung C",
                     snippet = "Universitas Multimedia Nusantara"
                 )
-
 
                 if (isGpsBlurEnabled) {
                     Circle(
@@ -243,12 +229,11 @@ fun MapsScreen(
                 }
             }
 
-
+            // Map FAB Controls
             Column(
                 Modifier.align(Alignment.TopEnd).padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-
                 FloatingActionButton(
                     onClick = {
                         cameraPositionState.move(CameraUpdateFactory.newLatLngZoom(displayLocation, 16f))
@@ -268,7 +253,6 @@ fun MapsScreen(
                 ) { Icon(Icons.Default.Layers, null, modifier = Modifier.size(18.dp)) }
             }
 
-
             Box(
                 Modifier
                     .align(Alignment.BottomCenter)
@@ -285,7 +269,7 @@ fun MapsScreen(
             }
         }
 
-
+        // Bottom Hangout Detail Card
         Card(
             shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
             colors = CardDefaults.cardColors(containerColor = AppSurface),
@@ -350,17 +334,4 @@ fun MapsScreen(
             }
         }
     }
-}
-
-
-private fun getBlurredLocation(lat: Double, lng: Double, radiusMeters: Double = 100.0): LatLng {
-    val metersPerDegree = 111000.0
-    val u = Random.nextDouble()
-    val v = Random.nextDouble()
-    val w = (radiusMeters / metersPerDegree) * sqrt(u)
-    val t = 2 * Math.PI * v
-
-    val dx = w * cos(t)
-    val dy = (w * sin(t)) / cos(Math.toRadians(lat))
-    return LatLng(lat + dx, lng + dy)
 }

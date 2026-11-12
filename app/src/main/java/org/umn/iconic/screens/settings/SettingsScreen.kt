@@ -5,10 +5,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.DarkMode
-import androidx.compose.material.icons.filled.Logout
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Verified
@@ -24,27 +24,20 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import org.umn.iconic.components.SectionHeader
 import org.umn.iconic.components.StatusDot
 import org.umn.iconic.components.TagChip
-import org.umn.iconic.ui.theme.AppBackground
-import org.umn.iconic.ui.theme.AppSurface
 import org.umn.iconic.ui.theme.ErrorRed
 import org.umn.iconic.ui.theme.PurplePrimary
 import org.umn.iconic.ui.theme.PurplePrimaryDark
-import org.umn.iconic.ui.theme.PurplePrimaryLight
 import org.umn.iconic.ui.theme.SuccessGreen
 import org.umn.iconic.ui.theme.TextSecondary
 
@@ -55,22 +48,16 @@ fun SettingsScreen(
     onDarkModeChanged: (Boolean) -> Unit,
     isGpsBlurEnabled: Boolean,
     onGpsBlurChanged: (Boolean) -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onLogout: () -> Unit = {}, // Callback opsional untuk kembali ke LoginScreen
+    viewModel: SettingsViewModel = viewModel()
 ) {
-
-    var ghostMode by remember { mutableStateOf(false) }
-    var verifiedOnly by remember { mutableStateOf(true) }
-    var flashAlerts by remember { mutableStateOf(true) }
-    var countdownReminder by remember { mutableStateOf(true) }
-
     Scaffold(
-        // containerColor = AppBackground,
         topBar = {
             TopAppBar(
-                // colors = TopAppBarDefaults.topAppBarColors(containerColor = AppBackground),
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 },
                 title = {
@@ -123,22 +110,22 @@ fun SettingsScreen(
                 title = "GPS Blur Mode",
                 subtitle = "Adds a randomized ~100m radius blur to your location.",
                 badge = "Recommended",
-                checked = isGpsBlurEnabled,            // 👈 Menggunakan state dari luar
-                onCheckedChange = onGpsBlurChanged     // 👈 Mengirim perubahan ke luar
+                checked = isGpsBlurEnabled,
+                onCheckedChange = onGpsBlurChanged
             )
             ToggleRow(
                 icon = Icons.Default.VisibilityOff,
                 title = "Ghost Mode",
                 subtitle = "Instantly hide your pin from the campus radar map.",
-                checked = ghostMode,
-                onCheckedChange = { ghostMode = it }
+                checked = viewModel.ghostMode,
+                onCheckedChange = { viewModel.setGhostMode(it) }
             )
             ToggleRow(
                 icon = Icons.Default.Verified,
                 title = "Verified Students Only Filter",
                 subtitle = "Only receive hangout signals from verified accounts.",
-                checked = verifiedOnly,
-                onCheckedChange = { verifiedOnly = it }
+                checked = viewModel.verifiedOnly,
+                onCheckedChange = { viewModel.setVerifiedOnly(it) }
             )
 
             SectionHeader("Flash Activity & Notifications")
@@ -146,21 +133,21 @@ fun SettingsScreen(
                 icon = Icons.Default.Bolt,
                 title = "Nearby Flash Match Alerts",
                 subtitle = "Gentle buzz when department peers create a quick study match.",
-                checked = flashAlerts,
-                onCheckedChange = { flashAlerts = it }
+                checked = viewModel.flashAlerts,
+                onCheckedChange = { viewModel.setFlashAlerts(it) }
             )
             ToggleRow(
                 icon = Icons.Default.Timer,
                 title = "Hangout Countdown Reminder",
                 subtitle = "Send subtle chime 15 minutes before hangout expiry.",
-                checked = countdownReminder,
-                onCheckedChange = { countdownReminder = it }
+                checked = viewModel.countdownReminder,
+                onCheckedChange = { viewModel.setCountdownReminder(it) }
             )
 
             Spacer(Modifier.height(12.dp))
 
             Button(
-                onClick = { /* TODO: sign out */ },
+                onClick = { viewModel.logout(onLogoutSuccess = onLogout) },
                 colors = ButtonDefaults.buttonColors(
                     containerColor = ErrorRed.copy(alpha = 0.12f),
                     contentColor = ErrorRed
@@ -168,7 +155,7 @@ fun SettingsScreen(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(10.dp)
             ) {
-                Icon(Icons.Default.Logout, contentDescription = null)
+                Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
                 Text("Log Out of Campus Account", fontWeight = FontWeight.Bold)
             }
@@ -189,7 +176,6 @@ private fun ToggleRow(
 ) {
     Card(
         shape = RoundedCornerShape(12.dp),
-        // colors = CardDefaults.cardColors(containerColor = AppSurface),
         elevation = CardDefaults.cardElevation(1.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
