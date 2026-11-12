@@ -31,7 +31,6 @@ import org.umn.iconic.viewmodel.MainViewModel
 
 class MainActivity : ComponentActivity() {
 
-
     private val viewModel: MainViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -54,10 +53,10 @@ class MainActivity : ComponentActivity() {
                     if (viewModel.showSettings) {
                         SettingsScreen(
                             isDarkModeEnabled = viewModel.isDarkModeEnabled,
-                            onDarkModeChanged = { viewModel.setDarkMode(it) },
+                            onDarkModeChanged = { viewModel.updateDarkMode(it) }, // Diubah ke updateDarkMode
                             isGpsBlurEnabled = viewModel.isGpsBlurEnabled,
-                            onGpsBlurChanged = { viewModel.setGpsBlur(it) },
-                            onBack = { viewModel.setShowSettings(false) }
+                            onGpsBlurChanged = { viewModel.updateGpsBlur(it) }, // Diubah ke updateGpsBlur
+                            onBack = { viewModel.updateShowSettings(false) } // Diubah ke updateShowSettings
                         )
                     } else {
                         MainAppShell(viewModel = viewModel)
@@ -86,7 +85,7 @@ private fun MainAppShell(viewModel: MainViewModel) {
                         icon = { Icon(screen.icon, contentDescription = screen.title) },
                         label = { Text(screen.title) },
                         selected = viewModel.currentScreen == screen,
-                        onClick = { viewModel.setCurrentScreen(screen) }
+                        onClick = { viewModel.updateCurrentScreen(screen) } // Diubah ke updateCurrentScreen
                     )
                 }
             }
@@ -103,8 +102,8 @@ private fun MainAppShell(viewModel: MainViewModel) {
                 AppScreen.Chat      -> ChatRootScreen()
                 AppScreen.Profile   -> ProfileScreen(
                     isDarkModeEnabled = viewModel.isDarkModeEnabled,
-                    onDarkModeChanged = { viewModel.setDarkMode(it) },
-                    onOpenSettings = { viewModel.setShowSettings(true) }
+                    onDarkModeChanged = { viewModel.updateDarkMode(it) }, // Diubah ke updateDarkMode
+                    onOpenSettings = { viewModel.updateShowSettings(true) } // Diubah ke updateShowSettings
                 )
             }
         }

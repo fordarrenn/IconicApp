@@ -19,16 +19,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import org.umn.iconic.components.*
 import org.umn.iconic.data.MockData
 import org.umn.iconic.ui.theme.*
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ChatListScreen(onChatClick: (String) -> Unit) {
-    var query by remember { mutableStateOf("") }
-    var category by remember { mutableStateOf("All") }
-
+fun ChatListScreen(
+    onChatClick: (String) -> Unit,
+    viewModel: ChatViewModel = viewModel() // Menggunakan ChatViewModel
+) {
     Scaffold(
         containerColor = AppBackground,
         topBar = {
@@ -67,8 +68,8 @@ fun ChatListScreen(onChatClick: (String) -> Unit) {
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
+                value = viewModel.searchQuery,
+                onValueChange = { viewModel.updateSearchQuery(it) },
                 placeholder = { Text("Cari nama mahasiswa atau topik hangout...", fontSize = 12.sp) },
                 leadingIcon = { Icon(Icons.Default.Search, null) },
                 shape = RoundedCornerShape(24.dp),
@@ -80,10 +81,11 @@ fun ChatListScreen(onChatClick: (String) -> Unit) {
             val cats = listOf("All (4)", "⚡ Flash Match/Online (2)", "Request (1)")
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(cats) { c ->
-                    val sel = category == c.substringBefore(" (")
+                    val categoryName = c.substringBefore(" (")
+                    val sel = viewModel.selectedCategory == categoryName
                     FilterChip(
                         selected = sel,
-                        onClick = { category = c.substringBefore(" (") },
+                        onClick = { viewModel.selectCategory(categoryName) },
                         label = { Text(c, fontSize = 11.sp) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = PurplePrimary,

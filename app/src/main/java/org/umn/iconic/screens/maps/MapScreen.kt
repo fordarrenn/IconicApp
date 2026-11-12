@@ -38,7 +38,7 @@ fun MapsScreen(
     isGpsBlurEnabled: Boolean,
     onOpenChat: (String) -> Unit = {},
     onOpenProfile: (String) -> Unit = {},
-    viewModel: MapsViewModel = viewModel() // Menggunakan MapsViewModel
+    viewModel: MapsViewModel = viewModel()
 ) {
     val context = LocalContext.current
     var isCameraInitialized by remember { mutableStateOf(false) }
@@ -69,7 +69,7 @@ fun MapsScreen(
     ) { permissions ->
         val granted = permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
                 permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true
-        viewModel.setLocationPermissionGranted(granted)
+        viewModel.updateLocationPermissionGranted(granted) // Diperbarui ke updateLocationPermissionGranted
     }
 
     LaunchedEffect(Unit) {
@@ -77,7 +77,7 @@ fun MapsScreen(
         val coarsePermission = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION)
 
         if (finePermission == PackageManager.PERMISSION_GRANTED || coarsePermission == PackageManager.PERMISSION_GRANTED) {
-            viewModel.setLocationPermissionGranted(true)
+            viewModel.updateLocationPermissionGranted(true) // Diperbarui ke updateLocationPermissionGranted
         } else {
             permissionLauncher.launch(
                 arrayOf(

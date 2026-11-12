@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import org.umn.iconic.components.AvatarBadge
 import org.umn.iconic.components.StatusDot
 import org.umn.iconic.components.TagChip
@@ -24,9 +25,11 @@ import org.umn.iconic.ui.theme.*
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ChatRoomScreen(userName: String, onBackClick: () -> Unit) {
-    var input by remember { mutableStateOf("") }
-
+fun ChatRoomScreen(
+    userName: String,
+    onBackClick: () -> Unit,
+    viewModel: ChatRoomViewModel = viewModel() // Menggunakan ChatRoomViewModel
+) {
     Scaffold(
         containerColor = AppBackground,
         topBar = {
@@ -99,8 +102,8 @@ fun ChatRoomScreen(userName: String, onBackClick: () -> Unit) {
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(
-                        value = input,
-                        onValueChange = { input = it },
+                        value = viewModel.messageInput,
+                        onValueChange = { viewModel.updateMessageInput(it) },
                         placeholder = { Text("Tulis pesan santai...", fontSize = 12.sp) },
                         modifier = Modifier
                             .weight(1f)
@@ -110,7 +113,7 @@ fun ChatRoomScreen(userName: String, onBackClick: () -> Unit) {
                     )
                     Spacer(Modifier.width(8.dp))
                     IconButton(
-                        onClick = { input = "" },
+                        onClick = { viewModel.sendMessage() },
                         modifier = Modifier
                             .size(44.dp)
                             .clip(CircleShape)

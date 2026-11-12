@@ -49,7 +49,7 @@ fun SettingsScreen(
     isGpsBlurEnabled: Boolean,
     onGpsBlurChanged: (Boolean) -> Unit,
     onBack: () -> Unit,
-    onLogout: () -> Unit = {}, // Callback opsional untuk kembali ke LoginScreen
+    onLogout: () -> Unit = {},
     viewModel: SettingsViewModel = viewModel()
 ) {
     Scaffold(
@@ -118,14 +118,14 @@ fun SettingsScreen(
                 title = "Ghost Mode",
                 subtitle = "Instantly hide your pin from the campus radar map.",
                 checked = viewModel.ghostMode,
-                onCheckedChange = { viewModel.setGhostMode(it) }
+                onCheckedChange = { viewModel.updateGhostMode(it) } // Diperbarui ke updateGhostMode
             )
             ToggleRow(
                 icon = Icons.Default.Verified,
                 title = "Verified Students Only Filter",
                 subtitle = "Only receive hangout signals from verified accounts.",
                 checked = viewModel.verifiedOnly,
-                onCheckedChange = { viewModel.setVerifiedOnly(it) }
+                onCheckedChange = { viewModel.updateVerifiedOnly(it) } // Diperbarui ke updateVerifiedOnly
             )
 
             SectionHeader("Flash Activity & Notifications")
@@ -134,14 +134,14 @@ fun SettingsScreen(
                 title = "Nearby Flash Match Alerts",
                 subtitle = "Gentle buzz when department peers create a quick study match.",
                 checked = viewModel.flashAlerts,
-                onCheckedChange = { viewModel.setFlashAlerts(it) }
+                onCheckedChange = { viewModel.updateFlashAlerts(it) } // Diperbarui ke updateFlashAlerts
             )
             ToggleRow(
                 icon = Icons.Default.Timer,
                 title = "Hangout Countdown Reminder",
                 subtitle = "Send subtle chime 15 minutes before hangout expiry.",
                 checked = viewModel.countdownReminder,
-                onCheckedChange = { viewModel.setCountdownReminder(it) }
+                onCheckedChange = { viewModel.updateCountdownReminder(it) } // Diperbarui ke updateCountdownReminder
             )
 
             Spacer(Modifier.height(12.dp))

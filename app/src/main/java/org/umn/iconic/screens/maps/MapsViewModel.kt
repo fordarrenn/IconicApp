@@ -1,0 +1,57 @@
+package org.umn.iconic.screens.maps
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.ViewModel
+import com.google.android.gms.maps.model.LatLng
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.math.sqrt
+import kotlin.random.Random
+
+class MapsViewModel : ViewModel() {
+
+    var searchQuery by mutableStateOf("")
+        private set
+
+    var selectedFilter by mutableStateOf("All Spot")
+        private set
+
+    val umnLocation = LatLng(-6.2575, 106.6185)
+
+    var realLocation by mutableStateOf<LatLng?>(null)
+        private set
+
+    var isLocationPermissionGranted by mutableStateOf(false)
+        private set
+
+    fun updateSearchQuery(query: String) {
+        searchQuery = query
+    }
+
+    fun selectFilter(filter: String) {
+        selectedFilter = filter
+    }
+
+    // Nama fungsi diubah dari setLocationPermissionGranted agar tidak bentrok JVM signature
+    fun updateLocationPermissionGranted(granted: Boolean) {
+        isLocationPermissionGranted = granted
+    }
+
+    fun updateRealLocation(latLng: LatLng) {
+        realLocation = latLng
+    }
+
+    fun getBlurredLocation(lat: Double, lng: Double, radiusMeters: Double = 100.0): LatLng {
+        val metersPerDegree = 111000.0
+        val u = Random.nextDouble()
+        val v = Random.nextDouble()
+        val w = (radiusMeters / metersPerDegree) * sqrt(u)
+        val t = 2 * Math.PI * v
+
+        val dx = w * cos(t)
+        val dy = (w * sin(t)) / cos(Math.toRadians(lat))
+        return LatLng(lat + dx, lng + dy)
+    }
+}
