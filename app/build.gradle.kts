@@ -2,7 +2,8 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.google.gms.google.services)
-    kotlin("plugin.serialization") version "1.9.24"
+    kotlin("plugin.serialization") version "2.4.0"
+    alias(libs.plugins.ksp)
 }
 
 android {
@@ -63,6 +64,16 @@ dependencies {
     implementation("io.github.jan-tennert.supabase:postgrest-kt:2.6.0")
     implementation("io.ktor:ktor-client-android:2.3.11")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.6.3")
+
+    implementation("io.github.jan-tennert.supabase:storage-kt:2.6.0")
+    implementation("androidx.room:room-runtime:2.8.5")
+    implementation("androidx.room:room-ktx:2.8.5")
+    ksp("androidx.room:room-compiler:2.8.5")
+    implementation("io.coil-kt.coil3:coil-compose:3.4.0")
+    implementation("io.coil-kt.coil3:coil-network-okhttp:3.4.0")
+
+    implementation("com.github.yalantis:ucrop:2.2.10")
+    implementation("androidx.appcompat:appcompat:1.7.0")
 
 
     testImplementation(libs.junit)

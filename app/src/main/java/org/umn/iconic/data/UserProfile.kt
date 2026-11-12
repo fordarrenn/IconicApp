@@ -1,0 +1,17 @@
+package org.umn.iconic.data
+
+import androidx.room.Entity
+import androidx.room.PrimaryKey
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+@Serializable
+@Entity(tableName = "user_profiles")
+data class UserProfile(
+    @PrimaryKey val id: String,
+    @SerialName("full_name") val name: String = "",
+    val email: String = "",
+    val major: String = "",
+    val age: Int? = null,
+    @SerialName("photo_url") val photoUrl: String? = null
+)
