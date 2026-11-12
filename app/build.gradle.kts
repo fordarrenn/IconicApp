@@ -74,6 +74,7 @@ dependencies {
 
     implementation("com.github.yalantis:ucrop:2.2.10")
     implementation("androidx.appcompat:appcompat:1.7.0")
+    implementation("androidx.navigation:navigation-compose:2.7.7")
 
 
     testImplementation(libs.junit)
