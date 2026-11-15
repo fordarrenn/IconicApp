@@ -45,8 +45,12 @@ fun MainPageScreen(
     }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background, // Diubah ke dynamic background
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background
+                ),
                 title = { IconicLogo() },
                 actions = {
                     IconButton(onClick = {}) {
@@ -89,7 +93,9 @@ fun MainPageScreen(
                             label = { Text(f, fontSize = 11.sp) },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = PurplePrimary,
-                                selectedLabelColor = Color.White
+                                selectedLabelColor = Color.White,
+                                containerColor = MaterialTheme.colorScheme.surface,
+                                labelColor = MaterialTheme.colorScheme.onSurface
                             )
                         )
                     }
@@ -103,7 +109,12 @@ fun MainPageScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         StatusDot(SuccessGreen, 10)
                         Spacer(Modifier.width(6.dp))
-                        Text("Flash Match", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text(
+                            "Flash Match",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
                     }
                     TagChip(
                         "${viewModel.cardsList.size + 10} Online",
@@ -129,7 +140,11 @@ fun MainPageScreen(
                         Modifier.fillMaxWidth().height(160.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text("No more Flash Cards in your area!", color = TextSecondary, fontSize = 13.sp)
+                        Text(
+                            "No more Flash Cards in your area!",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 13.sp
+                        )
                     }
                 }
 
@@ -223,7 +238,7 @@ private fun PrivacyBlurPill() {
 private fun LookingForSomeoneCard(onCreateClick: () -> Unit) {
     Card(
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = AppSurface),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), // Diubah ke dynamic surface
         elevation = CardDefaults.cardElevation(1.dp)
     ) {
         Row(
@@ -235,7 +250,12 @@ private fun LookingForSomeoneCard(onCreateClick: () -> Unit) {
                 contentAlignment = Alignment.Center
             ) { Icon(Icons.Default.Add, null, tint = PurplePrimary, modifier = Modifier.size(16.dp)) }
             Spacer(Modifier.width(10.dp))
-            Text("Looking for someone to chat?", fontSize = 11.sp, modifier = Modifier.weight(1f))
+            Text(
+                "Looking for someone to chat?",
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f)
+            )
             Button(
                 onClick = onCreateClick,
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
@@ -250,7 +270,7 @@ private fun LookingForSomeoneCard(onCreateClick: () -> Unit) {
 private fun WalledGardenInfoCard() {
     Card(
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = AppSurface),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), // Diubah ke dynamic surface
         elevation = CardDefaults.cardElevation(1.dp)
     ) {
         Row(Modifier.fillMaxWidth().padding(10.dp)) {
@@ -260,10 +280,16 @@ private fun WalledGardenInfoCard() {
             ) { Icon(Icons.Default.Lock, null, tint = SuccessGreen, modifier = Modifier.size(16.dp)) }
             Spacer(Modifier.width(10.dp))
             Column {
-                Text("Walled Garden Exclusive", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                Text(
+                    "Walled Garden Exclusive",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
                 Text(
                     "Only verified @umn.ac.id students can view and respond to this hangout card.",
-                    fontSize = 10.sp, color = TextSecondary
+                    fontSize = 10.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
@@ -378,7 +404,7 @@ private fun IcebreakerBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = AppSurface
+        containerColor = MaterialTheme.colorScheme.surface // Diubah ke dynamic surface
     ) {
         Column(
             Modifier
@@ -393,14 +419,14 @@ private fun IcebreakerBottomSheet(
                     text = "Feature: Icebreaker",
                     fontWeight = FontWeight.Bold,
                     fontSize = 16.sp,
-                    color = Color.White
+                    color = MaterialTheme.colorScheme.onSurface
                 )
             }
 
             Text(
                 text = "Pilih templat konfirmasi rencana untuk mencairkan suasana dengan ${card.name}:",
                 fontSize = 12.sp,
-                color = TextSecondary
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
             val templates = listOf(
@@ -445,7 +471,7 @@ private fun CreateFlashMatchModal(
         title = { Text("Create Flash Match", fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Post a quick activity for nearby UMN students.", fontSize = 12.sp, color = TextSecondary)
+                Text("Post a quick activity for nearby UMN students.", fontSize = 12.sp)
 
                 OutlinedTextField(
                     value = title,

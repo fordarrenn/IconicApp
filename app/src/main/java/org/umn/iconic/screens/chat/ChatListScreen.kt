@@ -28,13 +28,13 @@ import org.umn.iconic.ui.theme.*
 @Composable
 fun ChatListScreen(
     onChatClick: (String) -> Unit,
-    viewModel: ChatViewModel = viewModel() // Menggunakan ChatViewModel
+    viewModel: ChatViewModel = viewModel()
 ) {
     Scaffold(
-        containerColor = AppBackground,
+        containerColor = MaterialTheme.colorScheme.background, // Diubah ke dynamic theme
         topBar = {
             TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = AppBackground),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background), // Diubah ke dynamic theme
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconicLogo()
@@ -48,7 +48,9 @@ fun ChatListScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = {}) { Icon(Icons.Default.Notifications, null) }
+                    IconButton(onClick = {}) {
+                        Icon(Icons.Default.Notifications, null, tint = MaterialTheme.colorScheme.onBackground)
+                    }
                     IconButton(onClick = {}) {
                         Box(
                             Modifier.size(32.dp).clip(CircleShape).background(PurplePrimary),
@@ -70,11 +72,15 @@ fun ChatListScreen(
             OutlinedTextField(
                 value = viewModel.searchQuery,
                 onValueChange = { viewModel.updateSearchQuery(it) },
-                placeholder = { Text("Cari nama mahasiswa atau topik hangout...", fontSize = 12.sp) },
-                leadingIcon = { Icon(Icons.Default.Search, null) },
+                placeholder = { Text("Cari nama mahasiswa atau topik hangout...", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) },
+                leadingIcon = { Icon(Icons.Default.Search, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
                 shape = RoundedCornerShape(24.dp),
                 singleLine = true,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = MaterialTheme.colorScheme.surface,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surface
+                )
             )
 
             // Categories
@@ -89,7 +95,9 @@ fun ChatListScreen(
                         label = { Text(c, fontSize = 11.sp) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = PurplePrimary,
-                            selectedLabelColor = Color.White
+                            selectedLabelColor = Color.White,
+                            containerColor = MaterialTheme.colorScheme.surface,
+                            labelColor = MaterialTheme.colorScheme.onSurface
                         )
                     )
                 }
@@ -98,7 +106,7 @@ fun ChatListScreen(
             // Flash Match card
             Card(
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = AppSurface),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), // Diubah ke dynamic theme
                 elevation = CardDefaults.cardElevation(1.dp)
             ) {
                 Column(Modifier.padding(14.dp)) {
@@ -107,9 +115,9 @@ fun ChatListScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text("⚡ FLASH MATCH", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = WarningAmber)
-                        Text("5 Connected", fontSize = 11.sp, color = TextSecondary)
+                        Text("5 Connected", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Text("Siap to-do-list match kecil/mahasiswa", fontSize = 11.sp, color = TextSecondary)
+                    Text("Siap to-do-list match kecil/mahasiswa", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.height(12.dp))
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         items(MockData.flashMatches) { m ->

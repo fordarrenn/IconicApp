@@ -28,16 +28,16 @@ import org.umn.iconic.ui.theme.*
 fun ChatRoomScreen(
     userName: String,
     onBackClick: () -> Unit,
-    viewModel: ChatRoomViewModel = viewModel() // Menggunakan ChatRoomViewModel
+    viewModel: ChatRoomViewModel = viewModel()
 ) {
     Scaffold(
-        containerColor = AppBackground,
+        containerColor = MaterialTheme.colorScheme.background, // Diubah ke dynamic theme
         topBar = {
             TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = AppBackground),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background), // Diubah ke dynamic theme
                 navigationIcon = {
                     IconButton(onClick = onBackClick) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = MaterialTheme.colorScheme.onBackground)
                     }
                 },
                 title = {
@@ -46,11 +46,11 @@ fun ChatRoomScreen(
                         Spacer(Modifier.width(8.dp))
                         Column {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("$userName, 21", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                Text("$userName, 21", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = MaterialTheme.colorScheme.onBackground)
                                 Spacer(Modifier.width(6.dp))
                                 StatusDot(SuccessGreen, 8)
                             }
-                            Text("🟢 Online • Kantin C", fontSize = 10.sp, color = TextSecondary)
+                            Text("🟢 Online • Kantin C", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 },
@@ -70,7 +70,7 @@ fun ChatRoomScreen(
                         Text("Profile", fontSize = 11.sp)
                     }
                     IconButton(onClick = {}) {
-                        Icon(Icons.Default.Schedule, contentDescription = "Timer")
+                        Icon(Icons.Default.Schedule, contentDescription = "Timer", tint = MaterialTheme.colorScheme.onBackground)
                     }
                 }
             )
@@ -79,7 +79,7 @@ fun ChatRoomScreen(
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .background(AppSurface)
+                    .background(MaterialTheme.colorScheme.surface) // Diubah ke dynamic theme
                     .padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -99,17 +99,20 @@ fun ChatRoomScreen(
                     )
                 }
 
-
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(
                         value = viewModel.messageInput,
                         onValueChange = { viewModel.updateMessageInput(it) },
-                        placeholder = { Text("Tulis pesan santai...", fontSize = 12.sp) },
+                        placeholder = { Text("Tulis pesan santai...", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) },
                         modifier = Modifier
                             .weight(1f)
                             .height(52.dp),
                         shape = RoundedCornerShape(24.dp),
-                        singleLine = true
+                        singleLine = true,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = MaterialTheme.colorScheme.background,
+                            unfocusedContainerColor = MaterialTheme.colorScheme.background
+                        )
                     )
                     Spacer(Modifier.width(8.dp))
                     IconButton(
@@ -162,15 +165,14 @@ fun ChatRoomScreen(
                 }
             }
 
-
             TagChip(
                 "Today • Flash Hangout Active",
-                containerColor = TextPrimary,
-                contentColor = Color.White,
+                containerColor = MaterialTheme.colorScheme.onSurface,
+                contentColor = MaterialTheme.colorScheme.surface,
                 fontSize = 10
             )
 
-
+            // Pesan Masuk 1
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.Start,
@@ -180,7 +182,7 @@ fun ChatRoomScreen(
                 Spacer(Modifier.width(8.dp))
                 Card(
                     shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = AppSurface),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), // Diubah ke dynamic theme
                     elevation = CardDefaults.cardElevation(1.dp),
                     modifier = Modifier.fillMaxWidth(0.8f)
                 ) {
@@ -194,20 +196,21 @@ fun ChatRoomScreen(
                         Spacer(Modifier.height(4.dp))
                         Text(
                             "Lagi di meja pojok deket colokan Kantin C, mau titip jus atau langsung gabung meja?",
-                            fontSize = 12.sp
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
                             "12:40 WIB",
                             fontSize = 9.sp,
-                            color = TextSecondary,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.align(Alignment.End)
                         )
                     }
                 }
             }
 
-
+            // Pesan Keluar (User)
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.End
@@ -234,7 +237,7 @@ fun ChatRoomScreen(
                 }
             }
 
-
+            // Pesan Masuk 2
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.Start,
@@ -244,20 +247,21 @@ fun ChatRoomScreen(
                 Spacer(Modifier.width(8.dp))
                 Card(
                     shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = AppSurface),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), // Diubah ke dynamic theme
                     elevation = CardDefaults.cardElevation(1.dp),
                     modifier = Modifier.fillMaxWidth(0.8f)
                 ) {
                     Column(Modifier.padding(12.dp)) {
                         Text(
                             "GASSS! Langsung ke sini aja kak, meja aman ada 2 colokan nganggur hehe",
-                            fontSize = 12.sp
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
                             "12:43 WIB",
                             fontSize = 9.sp,
-                            color = TextSecondary,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.align(Alignment.End)
                         )
                     }
