@@ -28,6 +28,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.google.android.gms.location.*
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.model.CameraPosition
+import com.google.android.gms.maps.model.LatLng
 import com.google.maps.android.compose.*
 import org.umn.iconic.components.*
 import org.umn.iconic.ui.theme.*
@@ -94,7 +95,7 @@ fun MapsScreen(
         val locationCallback = object : LocationCallback() {
             override fun onLocationResult(locationResult: LocationResult) {
                 locationResult.lastLocation?.let { location ->
-                    viewModel.updateRealLocation(com.google.android.gms.maps.model.LatLng(location.latitude, location.longitude))
+                    viewModel.updateRealLocation(LatLng(location.latitude, location.longitude))
                 }
             }
         }
@@ -119,7 +120,6 @@ fun MapsScreen(
         }
     }
 
-    // Dibungkus Surface agar otomatis mengikuti tema Dark Mode / Light Mode
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background
@@ -135,7 +135,7 @@ fun MapsScreen(
                 Spacer(Modifier.width(8.dp))
                 Column(Modifier.weight(1f)) {
                     Text("Explore Map", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = MaterialTheme.colorScheme.onBackground)
-                    Text("• Campus Radar Active • 18 Friends", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("• Campus Radar Active • 24 Spots Nearby", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 IconButton(onClick = {}) { Icon(Icons.Default.Notifications, null, tint = MaterialTheme.colorScheme.onBackground) }
                 AvatarBadge(size = 32)
@@ -181,7 +181,7 @@ fun MapsScreen(
             Spacer(Modifier.height(10.dp))
 
             // Filters
-            val filters = listOf("All Spot (18)", "Cafe & Canteen (7)", "Library (3)")
+            val filters = listOf("All Spot (24)", "Cafe & Canteen (9)", "Library (6)")
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -295,12 +295,7 @@ fun MapsScreen(
                             Text("Kantin C (Area Meja #14)", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
                             Text("350m from you • 4 min walk", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        TagChip(
-                            "42 min left",
-                            containerColor = SuccessGreen.copy(alpha = 0.15f),
-                            contentColor = SuccessGreen,
-                            fontSize = 10
-                        )
+                        TagChip("42 min left", containerColor = SuccessGreen.copy(alpha = 0.15f), contentColor = SuccessGreen, fontSize = 10)
                     }
                     Spacer(Modifier.height(12.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {

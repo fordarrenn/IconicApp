@@ -34,7 +34,6 @@ class MapsViewModel : ViewModel() {
         selectedFilter = filter
     }
 
-    // Nama fungsi diubah dari setLocationPermissionGranted agar tidak bentrok JVM signature
     fun updateLocationPermissionGranted(granted: Boolean) {
         isLocationPermissionGranted = granted
     }
