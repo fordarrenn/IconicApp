@@ -4,35 +4,49 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import io.github.jan.supabase.postgrest.postgrest
+import io.github.jan.supabase.postgrest.query.Order
 import io.github.jan.supabase.postgrest.query.filter.FilterOperator
-import io.github.jan.supabase.realtime.channel
-import io.github.jan.supabase.realtime.postgresChangeFlow
 import io.github.jan.supabase.realtime.PostgresAction
+import io.github.jan.supabase.realtime.RealtimeChannel
+import io.github.jan.supabase.realtime.channel
 import io.github.jan.supabase.realtime.decodeRecord
+import io.github.jan.supabase.realtime.postgresChangeFlow
 import io.github.jan.supabase.realtime.realtime
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.launchIn
-import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.umn.iconic.data.Message
+import org.umn.iconic.data.MessageDao
+import org.umn.iconic.data.toEntity
+import org.umn.iconic.data.toMessage
 import org.umn.iconic.network.SupabaseNetwork
 import java.time.Instant
 import java.util.UUID
 
-class ChatRoomViewModel(private val chatRoomId: String) : ViewModel() {
+class ChatRoomViewModel(
+    private val chatRoomId: String,
+    private val messageDao: MessageDao
+) : ViewModel() {
 
     private val supabase = SupabaseNetwork.client
 
-    private val _messages = MutableStateFlow<List<Message>>(emptyList())
-    val messages: StateFlow<List<Message>> = _messages.asStateFlow()
+    val messages: StateFlow<List<Message>> = messageDao
+        .getMessagesByRoom(chatRoomId)
+        .map { entities -> entities.map { it.toMessage() } }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = emptyList()
+        )
 
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
-    private var channel: io.github.jan.supabase.realtime.RealtimeChannel? = null
+    private var channel: RealtimeChannel? = null
 
     init {
         fetchInitialMessages()
@@ -48,10 +62,10 @@ class ChatRoomViewModel(private val chatRoomId: String) : ViewModel() {
                         filter {
                             eq("chat_room_id", chatRoomId)
                         }
-                        order("created_at", io.github.jan.supabase.postgrest.query.Order.ASCENDING)
+                        order("created_at", Order.ASCENDING)
                     }
                 val fetchedMessages = result.decodeList<Message>()
-                _messages.value = fetchedMessages
+                messageDao.insertMessages(fetchedMessages.map { it.toEntity() })
             } catch (e: Exception) {
                 e.printStackTrace()
             } finally {
@@ -68,15 +82,13 @@ class ChatRoomViewModel(private val chatRoomId: String) : ViewModel() {
             filter("chat_room_id", FilterOperator.EQ, chatRoomId)
         }
 
-        changeFlow
-            .onEach { action ->
+        viewModelScope.launch {
+            changeFlow.collect { action ->
                 val newMessage = action.decodeRecord<Message>()
-                // Prevent duplicates if the sender already manually added it, though usually you just rely on realtime
-                _messages.update { current -> current + newMessage }
+                messageDao.insertMessage(newMessage.toEntity())
             }
-            .launchIn(viewModelScope) // MUST use launchIn, not collect
+        }
 
-        // Subscribe AFTER launching the flow
         viewModelScope.launch {
             channel!!.subscribe(blockUntilSubscribed = true)
         }
@@ -86,14 +98,15 @@ class ChatRoomViewModel(private val chatRoomId: String) : ViewModel() {
         if (text.isBlank()) return
 
         viewModelScope.launch {
+            val newMessage = Message(
+                id = UUID.randomUUID().toString(),
+                chatRoomId = chatRoomId,
+                senderId = currentUserId,
+                content = text.trim(),
+                createdAt = Instant.now().toString()
+            )
+            messageDao.insertMessage(newMessage.toEntity())
             try {
-                val newMessage = Message(
-                    id = UUID.randomUUID().toString(),
-                    chatRoomId = chatRoomId,
-                    senderId = currentUserId,
-                    content = text,
-                    createdAt = Instant.now().toString()
-                )
                 supabase.postgrest["messages"].insert(newMessage)
             } catch (e: Exception) {
                 e.printStackTrace()
@@ -109,12 +122,14 @@ class ChatRoomViewModel(private val chatRoomId: String) : ViewModel() {
     }
 }
 
-// Factory to pass the chatRoomId to the ViewModel
-class ChatRoomViewModelFactory(private val chatRoomId: String) : ViewModelProvider.Factory {
+class ChatRoomViewModelFactory(
+    private val chatRoomId: String,
+    private val messageDao: MessageDao
+) : ViewModelProvider.Factory {
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         if (modelClass.isAssignableFrom(ChatRoomViewModel::class.java)) {
             @Suppress("UNCHECKED_CAST")
-            return ChatRoomViewModel(chatRoomId) as T
+            return ChatRoomViewModel(chatRoomId, messageDao) as T
         }
         throw IllegalArgumentException("Unknown ViewModel class")
     }
