@@ -21,7 +21,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            // Mengambil status dark theme langsung dari ViewModel utama
+
             IconicTheme(darkTheme = viewModel.isDarkModeEnabled) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),

@@ -1,4 +1,3 @@
-
 package org.umn.iconic.screens.authentication
 
 import android.view.inputmethod.InputMethodManager
@@ -13,24 +12,26 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import kotlinx.coroutines.delay
 import org.umn.iconic.components.IconicLogo
 import org.umn.iconic.ui.theme.*
 
@@ -48,6 +49,9 @@ fun LoginScreen(
     var password by remember {
         mutableStateOf("")
     }
+    var passwordVisible by remember {
+        mutableStateOf(false)
+    }
 
     val errorMessage by viewModel.errorMessage.collectAsState()
     val scrollState = rememberScrollState()
@@ -56,7 +60,6 @@ fun LoginScreen(
     val view = LocalView.current
     val context = LocalContext.current
 
-    // True only while the Android software keyboard is visible.
     val imeVisible = WindowInsets.ime.getBottom(density) > 0
 
     var emailFocused by remember { mutableStateOf(false) }
@@ -73,7 +76,6 @@ fun LoginScreen(
         viewModel.clearError()
     }
 
-    // Keep the focused field visible only while the keyboard is open.
     LaunchedEffect(imeVisible, emailFocused) {
         if (imeVisible && emailFocused) {
             emailBringIntoViewRequester.bringIntoView()
@@ -86,7 +88,6 @@ fun LoginScreen(
         }
     }
 
-    // Restore the original scroll position when the keyboard closes.
     LaunchedEffect(imeVisible) {
         if (!imeVisible) {
             scrollState.scrollTo(0)
@@ -105,7 +106,6 @@ fun LoginScreen(
                 .verticalScroll(scrollState)
                 .heightIn(min = maxHeight)
                 .padding(24.dp),
-
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
@@ -137,7 +137,6 @@ fun LoginScreen(
                 )
             }
 
-            // EMAIL INPUT
             OutlinedTextField(
                 value = email,
                 onValueChange = {
@@ -176,7 +175,6 @@ fun LoginScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // PASSWORD INPUT
             OutlinedTextField(
                 value = password,
                 onValueChange = {
@@ -192,7 +190,16 @@ fun LoginScreen(
                         tint = PurplePrimary
                     )
                 },
-                visualTransformation = PasswordVisualTransformation(),
+                trailingIcon = {
+                    IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                        Icon(
+                            imageVector = if (passwordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+                            contentDescription = if (passwordVisible) "Hide password" else "Show password",
+                            tint = PurplePrimary
+                        )
+                    }
+                },
+                visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                 shape = RoundedCornerShape(16.dp),
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(
@@ -216,7 +223,6 @@ fun LoginScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // LOGIN BUTTON
             Button(
                 onClick = {
                     viewModel.loginUser(
@@ -242,7 +248,6 @@ fun LoginScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // SIGNUP NAVIGATION
             Row(
                 verticalAlignment = Alignment.CenterVertically
             ) {

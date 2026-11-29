@@ -1,16 +1,17 @@
 package org.umn.iconic.navigation
 
+import android.net.Uri
 import androidx.compose.runtime.Composable
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import androidx.lifecycle.viewmodel.compose.viewModel
 import org.umn.iconic.screens.authentication.LoginScreen
 import org.umn.iconic.screens.authentication.SignupScreen
-import org.umn.iconic.screens.settings.SettingsScreen
 import org.umn.iconic.screens.chat.ChatRoomScreen
+import org.umn.iconic.screens.settings.SettingsScreen
 import org.umn.iconic.viewmodel.MainViewModel
 
 @Composable
@@ -18,31 +19,51 @@ fun AppNavGraph(
     viewModel: MainViewModel = viewModel()
 ) {
     val navController = rememberNavController()
+    val loginRouteWithArg = "${AuthScreen.Login.route}?email={email}"
 
     NavHost(
         navController = navController,
-        startDestination = AuthScreen.Login.route
+        startDestination = loginRouteWithArg
     ) {
-        // 1. Rute Autentikasi
-        composable(AuthScreen.Login.route) {
+        composable(
+            route = loginRouteWithArg,
+            arguments = listOf(
+                navArgument("email") {
+                    type = NavType.StringType
+                    defaultValue = ""
+                }
+            )
+        ) { backStackEntry ->
+            val prefilledEmail = backStackEntry.arguments?.getString("email").orEmpty()
+
             LoginScreen(
+                initialEmail = prefilledEmail,
                 onLoginSuccess = {
                     navController.navigate(AppScreen.MainPages.route) {
-                        popUpTo(AuthScreen.Login.route) { inclusive = true }
+                        popUpTo(loginRouteWithArg) { inclusive = true }
                     }
                 },
-                onNavigateToSignup = { navController.navigate(AuthScreen.SignUp.route) }
+                onNavigateToSignup = {
+                    navController.navigate(AuthScreen.SignUp.route)
+                }
             )
         }
 
         composable(AuthScreen.SignUp.route) {
             SignupScreen(
-                onSignupSuccess = { navController.popBackStack() },
-                onNavigateToLogin = { navController.popBackStack() }
+                onSignupSuccess = { registeredEmail ->
+                    val encodedEmail = Uri.encode(registeredEmail)
+                    navController.navigate("${AuthScreen.Login.route}?email=$encodedEmail") {
+                        popUpTo(AuthScreen.SignUp.route) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                },
+                onNavigateToLogin = {
+                    navController.popBackStack()
+                }
             )
         }
 
-        // 2. Rute Menu Utama (Mengirim parameter sesuai fungsi MainScreenWithBottomBar aslimu)
         composable(AppScreen.MainPages.route) {
             MainScreenWithBottomBar(
                 rootNavController = navController,
@@ -52,18 +73,22 @@ fun AppNavGraph(
             )
         }
 
-        // 3. Rute Sub-Screen (Settings)
         composable(SubScreen.Settings.route) {
             SettingsScreen(
                 isDarkModeEnabled = viewModel.isDarkModeEnabled,
                 isGpsBlurEnabled = viewModel.isGpsBlurEnabled,
                 onBack = { navController.popBackStack() },
                 onDarkModeChanged = { viewModel.updateDarkMode(it) },
-                onGpsBlurChanged = { viewModel.updateGpsBlur(it) }
+                onGpsBlurChanged = { viewModel.updateGpsBlur(it) },
+                onLogout = {
+                    navController.navigate("${AuthScreen.Login.route}?email=") {
+                        popUpTo(0) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                }
             )
         }
 
-        // 4. Rute Detail Chat Room
         composable(
             route = "chat_room/{userName}",
             arguments = listOf(navArgument("userName") { type = NavType.StringType })

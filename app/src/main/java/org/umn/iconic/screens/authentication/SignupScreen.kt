@@ -1,4 +1,3 @@
-
 package org.umn.iconic.screens.authentication
 
 import android.view.inputmethod.InputMethodManager
@@ -15,20 +14,23 @@ import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -46,6 +48,7 @@ fun SignupScreen(
     var studentId by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var passwordVisible by remember { mutableStateOf(false) }
 
     val errorMessage by viewModel.errorMessage.collectAsState()
 
@@ -82,7 +85,6 @@ fun SignupScreen(
         viewModel.clearError()
     }
 
-    // Scroll only after the keyboard is actually visible.
     LaunchedEffect(imeVisible, nameFocused) {
         if (imeVisible && nameFocused) {
             nameBringIntoViewRequester.bringIntoView()
@@ -107,7 +109,6 @@ fun SignupScreen(
         }
     }
 
-    // Return to the original position when the keyboard closes.
     LaunchedEffect(imeVisible) {
         if (!imeVisible) {
             scrollState.scrollTo(0)
@@ -126,7 +127,6 @@ fun SignupScreen(
                 .verticalScroll(scrollState)
                 .heightIn(min = maxHeight)
                 .padding(24.dp),
-
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
@@ -158,7 +158,6 @@ fun SignupScreen(
                 )
             }
 
-            // FULL NAME
             OutlinedTextField(
                 value = name,
                 onValueChange = {
@@ -197,7 +196,6 @@ fun SignupScreen(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // STUDENT ID
             OutlinedTextField(
                 value = studentId,
                 onValueChange = {
@@ -236,7 +234,6 @@ fun SignupScreen(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // EMAIL
             OutlinedTextField(
                 value = email,
                 onValueChange = {
@@ -276,7 +273,6 @@ fun SignupScreen(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // PASSWORD
             OutlinedTextField(
                 value = password,
                 onValueChange = {
@@ -292,7 +288,16 @@ fun SignupScreen(
                         tint = PurplePrimary
                     )
                 },
-                visualTransformation = PasswordVisualTransformation(),
+                trailingIcon = {
+                    IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                        Icon(
+                            imageVector = if (passwordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+                            contentDescription = if (passwordVisible) "Hide password" else "Show password",
+                            tint = PurplePrimary
+                        )
+                    }
+                },
+                visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                 shape = RoundedCornerShape(16.dp),
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(
@@ -316,7 +321,6 @@ fun SignupScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // CREATE ACCOUNT BUTTON
             Button(
                 onClick = {
                     val registeredEmail = email.trim()
@@ -350,7 +354,6 @@ fun SignupScreen(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // LOGIN NAVIGATION
             Row(
                 verticalAlignment = Alignment.CenterVertically
             ) {
