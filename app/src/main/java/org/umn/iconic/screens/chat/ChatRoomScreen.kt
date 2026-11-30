@@ -1,5 +1,5 @@
 package org.umn.iconic.screens.chat
-
+// migrate to online per 30 Nov
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -40,20 +40,20 @@ fun ChatRoomScreen(
     chatRoomId: String,
     currentUserId: String
 ) {
-    val context = LocalContext.current
+    // val context = LocalContext.current
     val density = LocalDensity.current
-    val messageDao = remember { AppDatabase.getDatabase(context).messageDao() }
+    // val messageDao = remember { AppDatabase.getDatabase(context).messageDao() }
     val viewModel: ChatRoomViewModel = viewModel(
         factory = ChatRoomViewModelFactory(
-            chatRoomId = chatRoomId,
-            messageDao = messageDao
+            chatRoomId = chatRoomId
         )
     )
-
-    val messages by viewModel.messages.collectAsState()
-    var messageInput by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
     val imeBottom = WindowInsets.ime.getBottom(density)
+
+    val messages by viewModel.messages.collectAsState()
+    val isLoading by viewModel.isLoading.collectAsState() // Added for loading state
+    var messageInput by remember { mutableStateOf("") }
 
     LaunchedEffect(imeBottom, messages.size) {
         if (messages.isNotEmpty() && imeBottom > 0) {

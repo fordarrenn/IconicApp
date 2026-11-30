@@ -20,10 +20,13 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,10 +39,7 @@ import org.umn.iconic.components.SectionHeader
 import org.umn.iconic.components.StatusDot
 import org.umn.iconic.components.TagChip
 import org.umn.iconic.ui.theme.ErrorRed
-import org.umn.iconic.ui.theme.PurplePrimary
-import org.umn.iconic.ui.theme.PurplePrimaryDark
 import org.umn.iconic.ui.theme.SuccessGreen
-import org.umn.iconic.ui.theme.TextSecondary
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -53,15 +53,25 @@ fun SettingsScreen(
     viewModel: SettingsViewModel = viewModel()
 ) {
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background, // Dynamic Background
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Back",
+                            tint = MaterialTheme.colorScheme.onBackground
+                        )
                     }
                 },
                 title = {
-                    Text("Settings & Privacy", fontWeight = FontWeight.Bold)
+                    Text(
+                        "Settings & Privacy",
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
                 }
             )
         }
@@ -76,7 +86,8 @@ fun SettingsScreen(
         ) {
 
             Card(
-                shape = RoundedCornerShape(12.dp)
+                shape = RoundedCornerShape(12.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface) // Dynamic Card
             ) {
                 Row(
                     Modifier.fillMaxWidth().padding(12.dp),
@@ -88,10 +99,14 @@ fun SettingsScreen(
                         "WALLED GARDEN ACTIVE",
                         fontWeight = FontWeight.Bold,
                         fontSize = 12.sp,
-                        color = PurplePrimaryDark
+                        color = MaterialTheme.colorScheme.primary // Dynamic Text Color
                     )
                     Spacer(Modifier.weight(1f))
-                    Text("umn.ac.id", fontSize = 11.sp, color = TextSecondary)
+                    Text(
+                        "umn.ac.id",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant // Dynamic Secondary Text
+                    )
                 }
             }
 
@@ -118,14 +133,14 @@ fun SettingsScreen(
                 title = "Ghost Mode",
                 subtitle = "Instantly hide your pin from the campus radar map.",
                 checked = viewModel.ghostMode,
-                onCheckedChange = { viewModel.updateGhostMode(it) } // Diperbarui ke updateGhostMode
+                onCheckedChange = { viewModel.updateGhostMode(it) }
             )
             ToggleRow(
                 icon = Icons.Default.Verified,
                 title = "Verified Students Only Filter",
                 subtitle = "Only receive hangout signals from verified accounts.",
                 checked = viewModel.verifiedOnly,
-                onCheckedChange = { viewModel.updateVerifiedOnly(it) } // Diperbarui ke updateVerifiedOnly
+                onCheckedChange = { viewModel.updateVerifiedOnly(it) }
             )
 
             SectionHeader("Flash Activity & Notifications")
@@ -134,14 +149,14 @@ fun SettingsScreen(
                 title = "Nearby Flash Match Alerts",
                 subtitle = "Gentle buzz when department peers create a quick study match.",
                 checked = viewModel.flashAlerts,
-                onCheckedChange = { viewModel.updateFlashAlerts(it) } // Diperbarui ke updateFlashAlerts
+                onCheckedChange = { viewModel.updateFlashAlerts(it) }
             )
             ToggleRow(
                 icon = Icons.Default.Timer,
                 title = "Hangout Countdown Reminder",
                 subtitle = "Send subtle chime 15 minutes before hangout expiry.",
                 checked = viewModel.countdownReminder,
-                onCheckedChange = { viewModel.updateCountdownReminder(it) } // Diperbarui ke updateCountdownReminder
+                onCheckedChange = { viewModel.updateCountdownReminder(it) }
             )
 
             Spacer(Modifier.height(12.dp))
@@ -149,8 +164,8 @@ fun SettingsScreen(
             Button(
                 onClick = { viewModel.logout(onLogoutSuccess = onLogout) },
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = ErrorRed.copy(alpha = 0.12f),
-                    contentColor = ErrorRed
+                    containerColor = MaterialTheme.colorScheme.errorContainer, // Dynamic Error background
+                    contentColor = MaterialTheme.colorScheme.onErrorContainer // Dynamic Error text
                 ),
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(10.dp)
@@ -177,30 +192,51 @@ private fun ToggleRow(
     Card(
         shape = RoundedCornerShape(12.dp),
         elevation = CardDefaults.cardElevation(1.dp),
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface) // Dynamic Card
     ) {
         Row(
             Modifier.fillMaxWidth().padding(14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(icon, contentDescription = null, tint = PurplePrimary)
+            Icon(
+                icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary // Dynamic Icon
+            )
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(title, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text(
+                        title,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurface // Dynamic Text
+                    )
                     if (badge != null) {
                         Spacer(Modifier.width(6.dp))
                         TagChip(
                             badge,
-                            containerColor = SuccessGreen.copy(alpha = 0.15f),
-                            contentColor = SuccessGreen,
+                            containerColor = MaterialTheme.colorScheme.primaryContainer, // Dynamic Tag
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                             fontSize = 9
                         )
                     }
                 }
-                Text(subtitle, fontSize = 11.sp, color = TextSecondary)
+                Text(
+                    subtitle,
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant // Dynamic Subtitle
+                )
             }
-            Switch(checked = checked, onCheckedChange = onCheckedChange)
+            Switch(
+                checked = checked,
+                onCheckedChange = onCheckedChange,
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = MaterialTheme.colorScheme.primary,
+                    checkedTrackColor = MaterialTheme.colorScheme.primaryContainer
+                )
+            )
         }
     }
 }
