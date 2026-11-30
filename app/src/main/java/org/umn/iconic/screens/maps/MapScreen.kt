@@ -255,7 +255,7 @@ fun MapsScreen(
                             AvatarBadge(size = 40)
                             Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f)) {
-                                Text(user.fullName ?: "Unknown", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface)
+                                Text(user.name ?: "Unknown", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface)
                                 Text(user.major ?: "Student", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             // FIXED: onOpenProfile takes no arguments now
@@ -274,7 +274,7 @@ fun MapsScreen(
                             Button(
                                 onClick = {
                                     val generatedRoomId = getChatRoomId(currentUserId, user.id)
-                                    onOpenChat(user.fullName ?: "User", generatedRoomId)
+                                    onOpenChat(user.name ?: "User", generatedRoomId)
                                 },
                                 modifier = Modifier.weight(1f),
                                 shape = RoundedCornerShape(24.dp),

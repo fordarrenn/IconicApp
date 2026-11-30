@@ -63,7 +63,7 @@ fun ProfileScreen(
         if (result.resultCode == Activity.RESULT_OK && result.data != null) {
             val croppedUri = UCrop.getOutput(result.data!!)
             if (croppedUri != null) {
-                viewModel.uploadPhoto(croppedUri, context)
+                viewModel.uploadPhoto(croppedUri)
             } else {
                 Toast.makeText(context, "Gagal mengambil gambar hasil crop", Toast.LENGTH_SHORT).show()
             }

@@ -18,102 +18,149 @@ import org.umn.iconic.network.SupabaseNetwork
 
 class ProfileViewModel(context: Context) : ViewModel() {
 
-    private val dao = AppDatabase.getDatabase(context).userProfileDao()
+    private val appContext = context.applicationContext
 
-    private val currentUserId: String = SupabaseNetwork.client.auth.currentUserOrNull()?.id ?: ""
+    private val currentUserId: String
+        get() = SupabaseNetwork.client.auth.currentUserOrNull()?.id ?: ""
 
     var userProfile by mutableStateOf<UserProfile?>(null)
+        private set
+
     var isUploadingPhoto by mutableStateOf(false)
+        private set
+
+    var isLoading by mutableStateOf(false)
+        private set
 
     init {
-        Log.d("CEK_USER_ID", "ID User saat ini: $currentUserId")
+        Log.d("CEK_USER_ID", "Current user ID: $currentUserId")
         loadProfile()
     }
 
-    private fun loadProfile() {
+    fun loadProfile() {
+        val userId = currentUserId
+        if (userId.isBlank()) {
+            Log.e("PROFILE", "No logged-in user")
+            return
+        }
+
         viewModelScope.launch {
-            dao.getProfile(currentUserId).collect { localData ->
-                if (localData != null) {
-                    userProfile = localData
+            isLoading = true
+
+            try {
+                val remoteProfile = SupabaseNetwork.client
+                    .postgrest["profiles"]
+                    .select {
+                        filter {
+                            eq("id", userId)
+                        }
+                    }
+                    .decodeSingleOrNull<UserProfile>()
+
+                if (remoteProfile != null) {
+                    userProfile = remoteProfile
                 } else {
                     userProfile = UserProfile(
-                        id = currentUserId,
+                        id = userId,
                         name = "Login page BYPASSED (jgn upload foto plis)",
                         email = "-",
                         major = "-"
                     )
                 }
-            }
-        }
 
-        viewModelScope.launch {
-            try {
-                val remoteProfile = SupabaseNetwork.client.postgrest["profiles"]
-                    .select { filter { eq("id", currentUserId) } }
-                    .decodeSingleOrNull<UserProfile>()
-
-                remoteProfile?.let {
-                    dao.saveProfile(it)
-                }
             } catch (e: Exception) {
-                Log.e("SUPABASE_ERROR", "Gagal load profile: ${e.message}")
+                Log.e("SUPABASE_ERROR", "Failed to load profile", e)
+            } finally {
+                isLoading = false
             }
         }
     }
 
-    fun uploadPhoto(uri: Uri, context: Context) {
-        if (currentUserId.isBlank()) {
-            Log.e("UPLOAD_DEBUG", "Gagal upload: currentUserId kosong! Silakan login dulu.")
-            Toast.makeText(context, "Gagal: Anda belum login (Mode Bypass)", Toast.LENGTH_LONG).show()
+    fun uploadPhoto(uri: Uri) {
+        val userId = currentUserId
+        if (userId.isBlank()) {
+            Toast.makeText(
+                appContext,
+                "You are not logged in",
+                Toast.LENGTH_LONG
+            ).show()
             return
         }
 
-        isUploadingPhoto = true
+        if (isUploadingPhoto) return
+
         viewModelScope.launch {
+            isUploadingPhoto = true
+
             try {
-                val inputStream = context.contentResolver.openInputStream(uri)
-                val bytes = inputStream?.readBytes()
-                inputStream?.close()
+                val bytes = appContext.contentResolver
+                    .openInputStream(uri)
+                    ?.use { it.readBytes() }
 
                 if (bytes == null) {
-                    Log.e("UPLOAD_DEBUG", "Gagal membaca gambar dari URI")
-                    Toast.makeText(context, "Gagal membaca gambar", Toast.LENGTH_SHORT).show()
-                    isUploadingPhoto = false
+                    Toast.makeText(
+                        appContext,
+                        "Failed to read image",
+                        Toast.LENGTH_SHORT
+                    ).show()
                     return@launch
                 }
 
-                val fileName = "$currentUserId-${System.currentTimeMillis()}.jpg"
-                Log.d("UPLOAD_DEBUG", "Mulai upload ke Supabase: $fileName")
+                val fileName =
+                    "$userId-${System.currentTimeMillis()}.jpg"
 
-                SupabaseNetwork.client.storage.from("avatars").upload(fileName, bytes, upsert = true)
+                Log.d("UPLOAD_DEBUG", "Uploading $fileName")
 
-                val publicUrl = SupabaseNetwork.client.storage.from("avatars").publicUrl(fileName)
-                Log.d("UPLOAD_DEBUG", "Upload sukses! URL: $publicUrl")
+                SupabaseNetwork.client.storage
+                    .from("avatars")
+                    .upload(fileName, bytes, upsert = true)
 
-                saveProfileToDbAndSupabase(photoUrl = publicUrl)
+                val publicUrl = SupabaseNetwork.client.storage
+                    .from("avatars")
+                    .publicUrl(fileName)
 
-                Toast.makeText(context, "Foto berhasil diunggah!", Toast.LENGTH_SHORT).show()
+                Log.d("UPLOAD_DEBUG", "Upload successful: $publicUrl")
+
+                saveProfileToDbAndSupabase(publicUrl)
+
+                Toast.makeText(
+                    appContext,
+                    "Photo uploaded successfully!",
+                    Toast.LENGTH_SHORT
+                ).show()
 
             } catch (e: Exception) {
-                Log.e("UPLOAD_DEBUG", "Gagal Upload: ${e.message}")
-                Toast.makeText(context, "Gagal upload: ${e.message}", Toast.LENGTH_LONG).show()
-                e.printStackTrace()
+                Log.e("UPLOAD_DEBUG", "Upload failed", e)
+
+                Toast.makeText(
+                    appContext,
+                    "Upload failed: ${e.message}",
+                    Toast.LENGTH_LONG
+                ).show()
+
             } finally {
                 isUploadingPhoto = false
             }
         }
     }
 
-    fun saveProfileToDbAndSupabase(photoUrl: String? = userProfile?.photoUrl) {
-        val updatedProfile = userProfile?.copy(photoUrl = photoUrl) ?: return
+    fun saveProfileToDbAndSupabase(
+        photoUrl: String? = userProfile?.photoUrl
+    ) {
+        val profile = userProfile?.copy(photoUrl = photoUrl) ?: return
 
         viewModelScope.launch {
-            dao.saveProfile(updatedProfile)
             try {
-                SupabaseNetwork.client.postgrest["profiles"].upsert(updatedProfile)
+                SupabaseNetwork.client
+                    .postgrest["profiles"]
+                    .upsert(profile)
+
+                userProfile = profile
+
+                Log.d("SUPABASE_PROFILE", "Profile saved successfully")
+
             } catch (e: Exception) {
-                Log.e("SUPABASE_ERROR", "Gagal simpan ke tabel profiles: ${e.message}")
-                e.printStackTrace()
+                Log.e("SUPABASE_PROFILE", "Failed to save profile", e)
             }
         }
     }
