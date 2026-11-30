@@ -37,7 +37,7 @@ import org.umn.iconic.ui.theme.*
 fun ChatRoomScreen(
     userName: String,
     onBackClick: () -> Unit,
-    chatRoomId: String = userName,
+    chatRoomId: String,
     currentUserId: String
 ) {
     val context = LocalContext.current
@@ -309,5 +309,13 @@ fun ChatRoomScreen(
                 Spacer(Modifier.height(24.dp))
             }
         }
+    }
+}
+
+fun getChatRoomId(firstUser: String, secondUser: String): String {
+    return if(firstUser < secondUser){
+        "${firstUser}_${secondUser}"
+    } else {
+        "${secondUser}_${firstUser}"
     }
 }
