@@ -13,6 +13,8 @@ import org.umn.iconic.screens.authentication.SignupScreen
 import org.umn.iconic.screens.chat.ChatRoomScreen
 import org.umn.iconic.screens.settings.SettingsScreen
 import org.umn.iconic.viewmodel.MainViewModel
+import io.github.jan.supabase.gotrue.auth
+import org.umn.iconic.network.SupabaseNetwork
 
 @Composable
 fun AppNavGraph(
@@ -90,13 +92,21 @@ fun AppNavGraph(
         }
 
         composable(
-            route = "chat_room/{userName}",
-            arguments = listOf(navArgument("userName") { type = NavType.StringType })
+            route = "chat_room/{userName}/{chatRoomId}",
+            arguments = listOf(
+                navArgument("userName") { type = NavType.StringType },
+                navArgument("chatRoomId") { type = NavType.StringType }
+            )
         ) { backStackEntry ->
             val userName = backStackEntry.arguments?.getString("userName") ?: ""
+            val chatRoomId = backStackEntry.arguments?.getString("chatRoomId") ?: ""
+            val currentUserId = SupabaseNetwork.client.auth.currentUserOrNull()?.id ?: ""
+            
             ChatRoomScreen(
                 userName = userName,
-                onBackClick = { navController.popBackStack() }
+                onBackClick = { navController.popBackStack() },
+                chatRoomId = chatRoomId,
+                currentUserId = currentUserId
             )
         }
     }
