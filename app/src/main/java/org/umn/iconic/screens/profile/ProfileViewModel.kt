@@ -13,7 +13,6 @@ import io.github.jan.supabase.gotrue.auth
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.storage.storage
 import kotlinx.coroutines.launch
-import org.umn.iconic.data.AppDatabase
 import org.umn.iconic.data.UserProfile
 import org.umn.iconic.network.SupabaseNetwork
 

@@ -101,7 +101,7 @@ fun AppNavGraph(
             val userName = backStackEntry.arguments?.getString("userName") ?: ""
             val chatRoomId = backStackEntry.arguments?.getString("chatRoomId") ?: ""
             val currentUserId = SupabaseNetwork.client.auth.currentUserOrNull()?.id ?: ""
-            
+
             ChatRoomScreen(
                 userName = userName,
                 onBackClick = { navController.popBackStack() },
