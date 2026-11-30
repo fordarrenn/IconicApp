@@ -38,7 +38,7 @@ fun ChatRoomScreen(
     userName: String,
     onBackClick: () -> Unit,
     chatRoomId: String = userName,
-    currentUserId: String = "current_user"
+    currentUserId: String
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
