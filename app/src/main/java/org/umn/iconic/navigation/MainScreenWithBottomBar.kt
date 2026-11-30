@@ -13,7 +13,6 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-
 import org.umn.iconic.screens.main.MainPageScreen
 import org.umn.iconic.screens.maps.MapsScreen
 import org.umn.iconic.screens.chat.ChatListScreen
@@ -83,8 +82,9 @@ fun MainScreenWithBottomBar(
                     ) {
                         MapsScreen(
                             isGpsBlurEnabled = isGpsBlurEnabled,
-                            onOpenChat = { userName ->
-                                rootNavController.navigate("chat_room/$userName")
+                            onOpenChat = { userName, chatRoomId ->
+                                // Navigate with BOTH variables
+                                rootNavController.navigate("chat_room/$userName/$chatRoomId")
                             },
                             onOpenProfile = {
                                 tabNavController.navigate(AppScreen.Profile.route)
@@ -98,8 +98,9 @@ fun MainScreenWithBottomBar(
                         color = MaterialTheme.colorScheme.background
                     ) {
                         ChatListScreen(
-                            onChatClick = { userName ->
-                                rootNavController.navigate("chat_room/$userName")
+                            onChatClick = { targetUser, chatRoomId ->
+                                // Navigate with BOTH variables
+                                rootNavController.navigate("chat_room/$targetUser/$chatRoomId")
                             }
                         )
                     }
