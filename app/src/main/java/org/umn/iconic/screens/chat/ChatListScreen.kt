@@ -20,21 +20,32 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import io.github.jan.supabase.gotrue.auth
 import org.umn.iconic.components.*
 import org.umn.iconic.data.MockData
+import org.umn.iconic.network.SupabaseNetwork
 import org.umn.iconic.ui.theme.*
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChatListScreen(
-    onChatClick: (String) -> Unit,
+    onChatClick: (targetUser: String, chatRoomId: String) -> Unit,
     viewModel: ChatViewModel = viewModel()
 ) {
+    val currentUserId = remember {
+        SupabaseNetwork.client.auth.currentUserOrNull()?.id ?: ""
+    }
+
+    if(currentUserId.isEmpty()){
+        Text("Error: User not logged in")
+        return
+    }
+
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background, // Diubah ke dynamic theme
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background), // Diubah ke dynamic theme
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconicLogo()
@@ -106,7 +117,7 @@ fun ChatListScreen(
             // Flash Match card
             Card(
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), // Diubah ke dynamic theme
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 elevation = CardDefaults.cardElevation(1.dp)
             ) {
                 Column(Modifier.padding(14.dp)) {
@@ -121,7 +132,11 @@ fun ChatListScreen(
                     Spacer(Modifier.height(12.dp))
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         items(MockData.flashMatches) { m ->
-                            FlashMatchItem(m.name, m.distance) { onChatClick(m.name) }
+                            FlashMatchItem(m.name, m.distance) {
+                                // FIXED: Mock data needs 2 arguments. We use m.name as a fake ID.
+                                val mockRoomId = getChatRoomId(currentUserId, m.name)
+                                onChatClick(m.name, mockRoomId)
+                            }
                         }
                     }
                 }
@@ -129,15 +144,39 @@ fun ChatListScreen(
 
             SectionHeader("ACTIVE CHAT", "Mark as read", {})
 
-            MockData.chats.forEach { c ->
-                ActiveChatItem(
-                    name = c.name,
-                    time = c.time,
-                    badge = c.badge,
-                    tag = c.tag,
-                    message = c.message,
-                    onClick = { onChatClick(c.name) }
+            if(viewModel.searchedUsers.isNotEmpty()){
+                Text(
+                    "Search Results",
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(top = 8.dp)
                 )
+                viewModel.searchedUsers.forEach { user ->
+                    ActiveChatItem(
+                        name = user.name ?: "Unknown User",
+                        time = "",
+                        badge = "",
+                        tag = "ID: ${user.id}",
+                        message = "Tap to start chatting",
+                        onClick = {
+                            val generatedRoomId = getChatRoomId(currentUserId, user.id)
+                            onChatClick(user.id, generatedRoomId)
+                        }
+                    )
+                }
+            } else {
+                MockData.chats.forEach { c ->
+                    ActiveChatItem(
+                        name = c.name,
+                        time = c.time,
+                        badge = c.badge,
+                        tag = c.tag,
+                        message = c.message,
+                        onClick = {
+                            val mockRoomId = getChatRoomId(currentUserId, c.name)
+                            onChatClick(c.name, mockRoomId)
+                        }
+                    )
+                }
             }
 
             Spacer(Modifier.height(24.dp))

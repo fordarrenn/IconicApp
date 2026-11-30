@@ -43,9 +43,11 @@ class AuthViewModel(application: Application) :
         }
     }
 
-    // =========================
-    // SIGN UP
-    // =========================
+    fun getCurrentUserId(): String? {
+        return SupabaseNetwork.client.auth.currentUserOrNull()?.id
+    }
+
+    // Sign up
 
     fun registerUser(
         name: String,
@@ -117,9 +119,7 @@ class AuthViewModel(application: Application) :
         }
     }
 
-    // =========================
-    // LOGIN
-    // =========================
+    // Login
 
     fun loginUser(
         email: String,

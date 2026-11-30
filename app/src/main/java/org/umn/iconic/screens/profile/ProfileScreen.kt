@@ -36,6 +36,7 @@ import com.yalantis.ucrop.UCrop
 import org.umn.iconic.components.TagChip
 import org.umn.iconic.ui.theme.*
 import java.io.File
+import androidx.core.graphics.toColorInt
 
 @Composable
 fun ProfileScreen(
@@ -62,18 +63,13 @@ fun ProfileScreen(
         if (result.resultCode == Activity.RESULT_OK && result.data != null) {
             val croppedUri = UCrop.getOutput(result.data!!)
             if (croppedUri != null) {
-                Log.d("CROP_DEBUG", "Crop berhasil, URI: $croppedUri")
                 viewModel.uploadPhoto(croppedUri, context)
             } else {
-                Log.e("CROP_DEBUG", "Crop berhasil tapi URI null")
                 Toast.makeText(context, "Gagal mengambil gambar hasil crop", Toast.LENGTH_SHORT).show()
             }
         } else if (result.resultCode == UCrop.RESULT_ERROR) {
             val error = UCrop.getError(result.data!!)
-            Log.e("CROP_DEBUG", "Crop Error: ${error?.message}")
             Toast.makeText(context, "Crop Error: ${error?.message}", Toast.LENGTH_LONG).show()
-        } else {
-            Log.d("CROP_DEBUG", "Crop dibatalkan user")
         }
     }
 
@@ -93,7 +89,7 @@ fun ProfileScreen(
                 .withMaxResultSize(500, 500)
                 .withOptions(UCrop.Options().apply {
                     setToolbarTitle("Atur Foto Profil")
-                    setToolbarColor(android.graphics.Color.parseColor("#7C3AED"))
+                    setToolbarColor("#7C3AED".toColorInt())
                     setHideBottomControls(false)
                     setCircleDimmedLayer(true)
                 })
@@ -113,11 +109,11 @@ fun ProfileScreen(
     ) {
         Card(
             shape = RoundedCornerShape(16.dp),
-            elevation = CardDefaults.cardElevation(1.dp)
+            elevation = CardDefaults.cardElevation(1.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
         ) {
             Column(Modifier.padding(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-
                     Box(contentAlignment = Alignment.BottomEnd) {
                         if (viewModel.isUploadingPhoto) {
                             CircularProgressIndicator(modifier = Modifier.size(56.dp).padding(4.dp))
@@ -137,8 +133,10 @@ fun ProfileScreen(
                         Icon(
                             imageVector = Icons.Default.Edit,
                             contentDescription = "Edit",
-                            tint = PurplePrimary,
-                            modifier = Modifier.size(16.dp).background(Color.White, CircleShape)
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .size(16.dp)
+                                .background(MaterialTheme.colorScheme.surface, CircleShape)
                         )
                     }
 
@@ -151,21 +149,61 @@ fun ProfileScreen(
                             profile?.name ?: "Loading..."
                         }
 
-                        Text(displayName, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                        Text(profile?.major ?: "Jurusan", fontSize = 12.sp, color = TextSecondary)
-                        Text(profile?.email ?: "Email", fontSize = 12.sp, color = TextSecondary)
+                        Text(displayName, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface)
+                        Text(profile?.major ?: "Jurusan", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(profile?.email ?: "Email", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
 
                     IconButton(onClick = onOpenSettings) {
-                        Icon(Icons.Default.Settings, contentDescription = "Settings")
+                        Icon(Icons.Default.Settings, contentDescription = "Settings", tint = MaterialTheme.colorScheme.onSurface)
                     }
                 }
 
                 Spacer(Modifier.height(12.dp))
 
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    TagChip("Verified", containerColor = PurplePrimaryLight, contentColor = PurplePrimaryDark)
-                    TagChip("Student", containerColor = PurplePrimaryLight, contentColor = PurplePrimaryDark)
+                    TagChip(
+                        "Verified",
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                    TagChip(
+                        "Student",
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                }
+
+                Spacer(Modifier.height(16.dp))
+
+                // --- DYNAMIC THEME TOGGLE ADDED HERE ---
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = if (isDarkModeEnabled) Icons.Default.DarkMode else Icons.Default.LightMode,
+                            contentDescription = "Theme",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            "Dark Mode",
+                            fontSize = 14.sp,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                    Switch(
+                        checked = isDarkModeEnabled,
+                        onCheckedChange = { onDarkModeChanged(it) },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = MaterialTheme.colorScheme.primary,
+                            checkedTrackColor = MaterialTheme.colorScheme.primaryContainer
+                        )
+                    )
                 }
 
                 Spacer(Modifier.height(12.dp))
@@ -174,8 +212,10 @@ fun ProfileScreen(
                     onClick = { },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = PurplePrimary)
-                ) { Text("Edit Profile") }
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+                ) {
+                    Text("Edit Profile", color = MaterialTheme.colorScheme.onPrimary)
+                }
             }
         }
 
@@ -199,14 +239,15 @@ private fun StatCard(value: String, label: String, modifier: Modifier = Modifier
     Card(
         shape = RoundedCornerShape(12.dp),
         elevation = CardDefaults.cardElevation(1.dp),
-        modifier = modifier
+        modifier = modifier,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Column(
             Modifier.fillMaxWidth().padding(14.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(value, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = PurplePrimary)
-            Text(label, fontSize = 10.sp, color = TextSecondary)
+            Text(value, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = MaterialTheme.colorScheme.primary)
+            Text(label, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -216,16 +257,17 @@ private fun MenuRow(icon: ImageVector, label: String) {
     Card(
         shape = RoundedCornerShape(12.dp),
         elevation = CardDefaults.cardElevation(1.dp),
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Row(
             Modifier.fillMaxWidth().padding(14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(icon, null, tint = PurplePrimary, modifier = Modifier.size(20.dp))
+            Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(12.dp))
-            Text(label, fontSize = 13.sp, modifier = Modifier.weight(1f))
-            Icon(Icons.Default.ChevronRight, null, tint = TextSecondary)
+            Text(label, fontSize = 13.sp, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface)
+            Icon(Icons.Default.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
