@@ -36,6 +36,7 @@ data class ChatMessage(
 )
 
 data class FlashCard(
+    val userId: String,
     val name: String,
     val age: Int,
     val badge: String,
@@ -45,7 +46,8 @@ data class FlashCard(
     val slotsRemaining: String,
     val tags: List<String>,
     @DrawableRes val imageRes: Int? = null,
-    val imageAlignment: Alignment = Alignment.TopCenter
+    val imageAlignment: Alignment = Alignment.TopCenter,
+    val imageUrl: String? = null
 )
 
 data class ProfileStats(
@@ -177,6 +179,7 @@ object MockData {
 
     val flashCards = listOf(
         FlashCard(
+            userId = "9c607879-c6ad-44d9-926d-4359c1d95140",
             name = "Valery",
             age = 21,
             badge = "TI '24",
@@ -185,9 +188,10 @@ object MockData {
             title = "Looking for a Valorant duo 🎮",
             slotsRemaining = "1 Slot Remaining",
             tags = listOf("#LFG Competitive", "#LFG", "#MejaColokan"),
-            imageRes = R.drawable.valery,
+            imageRes = R.drawable.valery
         ),
         FlashCard(
+            userId = "22222222-2222-2222-2222-222222222222", // <-- GANTI dengan UUID Akun HP Kedua
             name = "Jessica",
             age = 21,
             badge = "TI '23",
@@ -195,11 +199,11 @@ object MockData {
             location = "Kantin C (Meja #2)",
             title = "Nugas Mobile App & ngopi santai ☕💻",
             slotsRemaining = "1 Slot Left",
-            tags = listOf("#Android",("#Kotlin"), "#Nugas"),
-            imageRes = R.drawable.jessica,
-
+            tags = listOf("#Android", "#Kotlin", "#Nugas"),
+            imageRes = R.drawable.jessica
         ),
         FlashCard(
+            userId = "33333333-3333-3333-3333-333333333333", // <-- Bebas mau diisi apa (buat tes)
             name = "Marko",
             age = 20,
             badge = "SI '23",
@@ -212,6 +216,7 @@ object MockData {
             imageAlignment = Alignment.TopCenter
         ),
         FlashCard(
+            userId = "44444444-4444-4444-4444-444444444444", // <-- Bebas mau diisi apa (buat tes)
             name = "Siti",
             age = 19,
             badge = "DKV '24",
@@ -220,8 +225,7 @@ object MockData {
             title = "Cari temen ngobrol & diskusi UI/UX Design 🎨",
             slotsRemaining = "2 Slots Left",
             tags = listOf("#Figma", "#UIUX", "#Design"),
-            imageRes = R.drawable.siti,
-
+            imageRes = R.drawable.siti
         )
     )
 

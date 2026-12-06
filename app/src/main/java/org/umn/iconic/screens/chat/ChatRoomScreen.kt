@@ -1,5 +1,5 @@
 package org.umn.iconic.screens.chat
-// migrate to online per 30 Nov
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -11,6 +11,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Schedule
@@ -38,20 +39,18 @@ fun ChatRoomScreen(
     chatRoomId: String,
     currentUserId: String
 ) {
-    // val context = LocalContext.current
     val density = LocalDensity.current
-    // val messageDao = remember { AppDatabase.getDatabase(context).messageDao() }
     val viewModel: ChatRoomViewModel = viewModel(
-        factory = ChatRoomViewModelFactory(
-            chatRoomId = chatRoomId
-        )
+        factory = ChatRoomViewModelFactory(chatRoomId = chatRoomId)
     )
     val listState = rememberLazyListState()
     val imeBottom = WindowInsets.ime.getBottom(density)
 
     val messages by viewModel.messages.collectAsState()
-    val isLoading by viewModel.isLoading.collectAsState() // Added for loading state
     var messageInput by remember { mutableStateOf("") }
+
+    // LOGIKA PENTING: Cek apakah saya pengirim pesan pertama
+    val isIPengirim = messages.firstOrNull()?.senderId == currentUserId
 
     LaunchedEffect(imeBottom, messages.size) {
         if (messages.isNotEmpty() && imeBottom > 0) {
@@ -60,20 +59,14 @@ fun ChatRoomScreen(
     }
 
     Scaffold(
-        modifier = Modifier
-            .fillMaxSize()
-            .imePadding(),
+        modifier = Modifier.fillMaxSize().imePadding(),
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
                 navigationIcon = {
                     IconButton(onClick = onBackClick) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
-                            tint = MaterialTheme.colorScheme.onBackground
-                        )
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = MaterialTheme.colorScheme.onBackground)
                     }
                 },
                 title = {
@@ -82,119 +75,86 @@ fun ChatRoomScreen(
                         Spacer(Modifier.width(8.dp))
                         Column {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    "$userName, 21",
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 14.sp,
-                                    color = MaterialTheme.colorScheme.onBackground
-                                )
+                                Text(text = userName, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = MaterialTheme.colorScheme.onBackground)
                                 Spacer(Modifier.width(6.dp))
                                 StatusDot(SuccessGreen, 8)
                             }
-                            Text(
-                                "🟢 Online • Kantin C",
-                                fontSize = 10.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            Text("🟢 Online • Kantin C", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 },
                 actions = {
                     Button(
-                        onClick = {},
-                        shape = RoundedCornerShape(16.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = PurplePrimaryLight,
-                            contentColor = PurplePrimaryDark
-                        ),
-                        contentPadding = PaddingValues(horizontal = 10.dp),
-                        modifier = Modifier.height(32.dp)
+                        onClick = {}, shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = PurplePrimaryLight, contentColor = PurplePrimaryDark),
+                        contentPadding = PaddingValues(horizontal = 10.dp), modifier = Modifier.height(32.dp)
                     ) {
                         Icon(Icons.Default.Person, null, modifier = Modifier.size(14.dp))
                         Spacer(Modifier.width(4.dp))
                         Text("Profile", fontSize = 11.sp)
                     }
-                    IconButton(onClick = {}) {
-                        Icon(
-                            Icons.Default.Schedule,
-                            contentDescription = "Timer",
-                            tint = MaterialTheme.colorScheme.onBackground
-                        )
-                    }
+                    IconButton(onClick = {}) { Icon(Icons.Default.Schedule, contentDescription = "Timer", tint = MaterialTheme.colorScheme.onBackground) }
                 }
             )
         },
         bottomBar = {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.surface)
-                    .navigationBarsPadding()
-                    .padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(modifier = Modifier.clickable { messageInput = "Otw ke sana ya! 🏃" }) {
-                        TagChip(
-                            "Otw ke sana ya! 🏃",
-                            containerColor = PurplePrimaryLight,
-                            contentColor = PurplePrimaryDark,
-                            fontSize = 11
-                        )
-                    }
-                    Box(modifier = Modifier.clickable { messageInput = "Boleh titip kue americano? ☕" }) {
-                        TagChip(
-                            "Boleh titip kue americano? ☕",
-                            containerColor = PurplePrimaryLight,
-                            contentColor = PurplePrimaryDark,
-                            fontSize = 11
-                        )
+            if (viewModel.currentStatus == "pending") {
+                Column(
+                    Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).navigationBarsPadding().padding(16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    if (isIPengirim) {
+                        // JIKA SAYA PENGIRIM: Jangan tampilkan tombol terima
+                        Text("Menunggu persetujuan dari $userName...", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else {
+                        // JIKA SAYA PENERIMA: Tampilkan tombol terima
+                        Text("Chat ini masih berupa Request.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Spacer(Modifier.height(8.dp))
+                        Button(
+                            onClick = { viewModel.acceptChat() },
+                            colors = ButtonDefaults.buttonColors(containerColor = SuccessGreen),
+                            modifier = Modifier.fillMaxWidth().height(50.dp),
+                            shape = RoundedCornerShape(25.dp)
+                        ) {
+                            Icon(Icons.Default.CheckCircle, null)
+                            Spacer(Modifier.width(8.dp))
+                            Text("Terima Chat", fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(
-                        value = messageInput,
-                        onValueChange = { messageInput = it },
-                        placeholder = {
-                            Text(
-                                "Tulis pesan santai...",
-                                fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        },
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(52.dp),
-                        shape = RoundedCornerShape(24.dp),
-                        singleLine = true,
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = MaterialTheme.colorScheme.background,
-                            unfocusedContainerColor = MaterialTheme.colorScheme.background
+            } else {
+                // JIKA SUDAH ACCEPTED: Tampilkan kolom ketik
+                Column(
+                    Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).navigationBarsPadding().padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Box(modifier = Modifier.clickable { messageInput = "Otw ke sana ya! 🏃" }) {
+                            TagChip("Otw ke sana ya! 🏃", containerColor = PurplePrimaryLight, contentColor = PurplePrimaryDark, fontSize = 11)
+                        }
+                        Box(modifier = Modifier.clickable { messageInput = "Boleh titip kue americano? ☕" }) {
+                            TagChip("Boleh titip kue americano? ☕", containerColor = PurplePrimaryLight, contentColor = PurplePrimaryDark, fontSize = 11)
+                        }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedTextField(
+                            value = messageInput, onValueChange = { messageInput = it },
+                            placeholder = { Text("Tulis pesan santai...", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) },
+                            modifier = Modifier.weight(1f).height(52.dp), shape = RoundedCornerShape(24.dp), singleLine = true,
+                            colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = MaterialTheme.colorScheme.background, unfocusedContainerColor = MaterialTheme.colorScheme.background)
                         )
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    IconButton(
-                        onClick = {
-                            if (messageInput.isNotBlank()) {
-                                viewModel.sendMessage(
-                                    text = messageInput,
-                                    currentUserId = currentUserId
-                                )
-                                messageInput = ""
-                            }
-                        },
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clip(CircleShape)
-                            .background(PurplePrimary)
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.Send,
-                            contentDescription = "Send",
-                            tint = Color.White,
-                            modifier = Modifier.size(18.dp)
-                        )
+                        Spacer(Modifier.width(8.dp))
+                        IconButton(
+                            onClick = {
+                                if (messageInput.isNotBlank()) {
+                                    viewModel.sendMessage(text = messageInput, currentUserId = currentUserId)
+                                    messageInput = ""
+                                }
+                            },
+                            modifier = Modifier.size(44.dp).clip(CircleShape).background(PurplePrimary)
+                        ) {
+                            Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Send", tint = Color.White, modifier = Modifier.size(18.dp))
+                        }
                     }
                 }
             }
@@ -202,116 +162,58 @@ fun ChatRoomScreen(
     ) { innerPadding ->
         LazyColumn(
             state = listState,
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+            modifier = Modifier.fillMaxSize().padding(innerPadding).padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             item {
-                Card(
-                    shape = RoundedCornerShape(12.dp),
-                    colors = CardDefaults.cardColors(containerColor = PurplePrimaryLight),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
-                    ) {
+                Card(shape = RoundedCornerShape(12.dp), colors = CardDefaults.cardColors(containerColor = PurplePrimaryLight), modifier = Modifier.fillMaxWidth()) {
+                    Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                         Icon(Icons.Default.Lock, null, tint = SuccessGreen, modifier = Modifier.size(14.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text(
-                            "Walled Garden Verified. Private chat @umn.ac.id",
-                            fontSize = 10.sp,
-                            color = PurplePrimaryDark
-                        )
+                        Text("Walled Garden Verified. Private chat @umn.ac.id", fontSize = 10.sp, color = PurplePrimaryDark)
                     }
                 }
             }
 
             item {
-                TagChip(
-                    "Today • Flash Hangout Active",
-                    containerColor = MaterialTheme.colorScheme.onSurface,
-                    contentColor = MaterialTheme.colorScheme.surface,
-                    fontSize = 10
-                )
+                TagChip("Today • Flash Hangout Active", containerColor = MaterialTheme.colorScheme.onSurface, contentColor = MaterialTheme.colorScheme.surface, fontSize = 10)
             }
 
-            items(messages, key = { it.id ?: "${it.chatRoomId}_${it.content}_${it.createdAt.orEmpty()}" }) { msg ->
+            items(messages, key = { it.id }) { msg ->
                 val isFromMe = msg.senderId == currentUserId
                 if (isFromMe) {
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End
-                    ) {
-                        Card(
-                            shape = RoundedCornerShape(16.dp),
-                            colors = CardDefaults.cardColors(containerColor = PurplePrimary),
-                            modifier = Modifier.fillMaxWidth(0.75f)
-                        ) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = PurplePrimary), modifier = Modifier.fillMaxWidth(0.75f)) {
                             Column(Modifier.padding(12.dp)) {
-                                Text(
-                                    text = msg.content,
-                                    fontSize = 12.sp,
-                                    color = Color.White
-                                )
+                                Text(text = msg.content, fontSize = 12.sp, color = Color.White)
                                 Spacer(Modifier.height(4.dp))
-                                Text(
-                                    text = msg.createdAt.orEmpty(),
-                                    fontSize = 9.sp,
-                                    color = Color.White.copy(alpha = 0.75f),
-                                    modifier = Modifier.align(Alignment.End)
-                                )
+                                Text(text = msg.createdAt.orEmpty(), fontSize = 9.sp, color = Color.White.copy(alpha = 0.75f), modifier = Modifier.align(Alignment.End))
                             }
                         }
                     }
                 } else {
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.Start,
-                        verticalAlignment = Alignment.Bottom
-                    ) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start, verticalAlignment = Alignment.Bottom) {
                         AvatarBadge(size = 28)
                         Spacer(Modifier.width(8.dp))
-                        Card(
-                            shape = RoundedCornerShape(16.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            elevation = CardDefaults.cardElevation(1.dp),
-                            modifier = Modifier.fillMaxWidth(0.8f)
-                        ) {
+                        Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), elevation = CardDefaults.cardElevation(1.dp), modifier = Modifier.fillMaxWidth(0.8f)) {
                             Column(Modifier.padding(12.dp)) {
-                                Text(
-                                    text = msg.content,
-                                    fontSize = 12.sp,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
+                                Text(text = msg.content, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
                                 Spacer(Modifier.height(4.dp))
-                                Text(
-                                    text = msg.createdAt.orEmpty(),
-                                    fontSize = 9.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.align(Alignment.End)
-                                )
+                                Text(text = msg.createdAt.orEmpty(), fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.align(Alignment.End))
                             }
                         }
                     }
                 }
             }
 
-            item {
-                Spacer(Modifier.height(24.dp))
-            }
+            item { Spacer(Modifier.height(24.dp)) }
         }
     }
 }
 
 fun getChatRoomId(firstUser: String, secondUser: String): String {
-    return if(firstUser < secondUser){
+    return if(firstUser < secondUser) {
         "${firstUser}_${secondUser}"
     } else {
         "${secondUser}_${firstUser}"

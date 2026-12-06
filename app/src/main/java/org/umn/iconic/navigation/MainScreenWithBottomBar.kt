@@ -72,7 +72,12 @@ fun MainScreenWithBottomBar(
                         modifier = Modifier.fillMaxSize(),
                         color = MaterialTheme.colorScheme.background
                     ) {
-                        MainPageScreen()
+                        MainPageScreen(
+                            onNavigateToChat = { targetName, roomId ->
+                                // Sesuaikan format rute dengan yang dipakai MapsScreen temanmu
+                                rootNavController.navigate("chat_room/$targetName/$roomId")
+                            }
+                        )
                     }
                 }
                 composable(AppScreen.Maps.route) {

@@ -1,5 +1,8 @@
 package org.umn.iconic.screens.chat
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -35,6 +38,9 @@ class ChatRoomViewModel(
 
     private var channel: RealtimeChannel? = null
 
+    var currentStatus by mutableStateOf<String?>(null)
+        private set
+
     init {
         fetchInitialMessages()
         listenForIncomingMessages()
@@ -49,7 +55,11 @@ class ChatRoomViewModel(
                         filter { eq("chat_room_id", chatRoomId) }
                         order("created_at", Order.ASCENDING)
                     }
-                _messages.value = result.decodeList<Message>()
+                val msgs = result.decodeList<Message>()
+                _messages.value = msgs
+                // Ambil status dari pesan terakhir
+                currentStatus = msgs.lastOrNull()?.status ?: "pending"
+
             } catch (e: Exception) {
                 e.printStackTrace()
             } finally {
@@ -70,6 +80,7 @@ class ChatRoomViewModel(
             changeFlow.collect { action ->
                 val newMessage = action.decodeRecord<Message>()
                 _messages.value = _messages.value + newMessage
+                if (newMessage.status != null) currentStatus = newMessage.status
             }
         }
 
@@ -88,10 +99,31 @@ class ChatRoomViewModel(
                     chatRoomId = chatRoomId,
                     senderId = currentUserId,
                     content = text.trim(),
-                    createdAt = Instant.now().toString()
+                    createdAt = Instant.now().toString(),
+                    status = "accepted"
                 )
-
                 supabase.postgrest["messages"].insert(newMessage)
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+    }
+
+    fun acceptChat() {
+        viewModelScope.launch {
+            try {
+                // 1. Update database
+                supabase.postgrest["messages"].update(
+                    { set("status", "accepted") }
+                ) {
+                    filter { eq("chat_room_id", chatRoomId) }
+                }
+
+                // 2. TUNGGU 1 DETIK AGAR DATABASE SELESAI MEMPROSES
+                kotlinx.coroutines.delay(1000)
+
+                // 3. Baru hilangkan tombol di layar
+                currentStatus = "accepted"
             } catch (e: Exception) {
                 e.printStackTrace()
             }
@@ -105,6 +137,7 @@ class ChatRoomViewModel(
         }
     }
 }
+
 class ChatRoomViewModelFactory(
     private val chatRoomId: String
 ) : ViewModelProvider.Factory {

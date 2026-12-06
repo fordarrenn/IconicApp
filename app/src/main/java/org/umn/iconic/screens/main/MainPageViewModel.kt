@@ -1,49 +1,79 @@
 package org.umn.iconic.screens.main
 
+import android.content.Context
+import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import io.github.jan.supabase.gotrue.auth
+import io.github.jan.supabase.postgrest.postgrest
+import io.github.jan.supabase.postgrest.query.Order
+import io.github.jan.supabase.storage.storage
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 import org.umn.iconic.data.FlashCard
+import org.umn.iconic.data.Message
 import org.umn.iconic.data.MockData
+import org.umn.iconic.network.SupabaseNetwork
+import org.umn.iconic.screens.chat.getChatRoomId
+import java.time.Instant
+import java.util.UUID
+
+// Model untuk JOIN dari Supabase
+@Serializable
+data class FlashCardWithProfile(
+    val id: String,
+    @SerialName("user_id") val userId: String,
+    val title: String,
+    val location: String,
+    @SerialName("image_url") val imageUrl: String? = null,
+    val profiles: ProfileData? = null
+)
+
+@Serializable
+data class ProfileData(
+    @SerialName("full_name") val fullName: String? = null,
+    val major: String? = null
+)
 
 class MainPageViewModel : ViewModel() {
 
-    // State Data & Filter
     val availableFilters = MockData.flashFilters
-
     var selectedFilter by mutableStateOf(availableFilters.first())
         private set
 
-    var cardsList by mutableStateOf(MockData.flashCards)
+    var cardsList by mutableStateOf<List<FlashCard>>(emptyList())
         private set
 
     var currentCardIndex by mutableIntStateOf(0)
         private set
 
-    // State UI Modals & Banner
     var showCreateSheet by mutableStateOf(false)
         private set
-
     var matchBannerMessage by mutableStateOf<String?>(null)
         private set
-
     var showIcebreakerSheet by mutableStateOf(false)
         private set
-
     var selectedIcebreakerCard by mutableStateOf<FlashCard?>(null)
         private set
+    var navigateToChat by mutableStateOf<Pair<String, String>?>(null)
+        private set
 
-    // Kartu yang sedang tampil di layar
     val currentCard: FlashCard?
         get() = cardsList.getOrNull(currentCardIndex)
 
-    // --- Logika & Aksi ---
-
-    fun selectFilter(filter: String) {
-        selectedFilter = filter
+    init {
+        loadFlashCards()
     }
+
+    fun selectFilter(filter: String) { selectedFilter = filter }
 
     fun nextCard() {
         if (cardsList.isNotEmpty()) {
@@ -51,29 +81,78 @@ class MainPageViewModel : ViewModel() {
         }
     }
 
-    fun openCreateSheet() {
-        showCreateSheet = true
-    }
+    fun openCreateSheet() { showCreateSheet = true }
+    fun closeCreateSheet() { showCreateSheet = false }
 
-    fun closeCreateSheet() {
-        showCreateSheet = false
-    }
-
-    fun createNewFlashMatch(title: String, location: String) {
+    fun createNewFlashMatch(context: Context, title: String, location: String, imageUri: Uri?) {
         if (title.isNotBlank()) {
-            val newCard = FlashCard(
-                name = "You",
-                age = 20,
-                badge = "TI '24",
-                distance = "~100m",
-                location = location,
-                title = title,
-                slotsRemaining = "1 Slot Left",
-                tags = listOf("#FlashMatch", "#UMN")
-            )
-            cardsList = listOf(newCard) + cardsList
-            currentCardIndex = 0
-            showCreateSheet = false
+            viewModelScope.launch {
+                try {
+                    val currentUserId = SupabaseNetwork.client.auth.currentUserOrNull()?.id ?: return@launch
+                    var imageUrl: String? = null
+
+                    if (imageUri != null) {
+                        val bytes = withContext(Dispatchers.IO) {
+                            context.contentResolver.openInputStream(imageUri)?.readBytes()
+                        }
+                        if (bytes != null) {
+                            val fileName = "${UUID.randomUUID()}.jpg"
+                            val uploadPath = "$currentUserId/$fileName"
+                            SupabaseNetwork.client.storage.from("flash_cards").upload(uploadPath, bytes)
+                            imageUrl = SupabaseNetwork.client.storage.from("flash_cards").publicUrl(uploadPath)
+                        }
+                    }
+
+                    val newCardDB = FlashCardDB(
+                        id = UUID.randomUUID().toString(),
+                        userId = currentUserId,
+                        title = title,
+                        location = location,
+                        imageUrl = imageUrl
+                    )
+                    SupabaseNetwork.client.postgrest["flash_cards"].insert(newCardDB)
+
+                    showCreateSheet = false
+                    loadFlashCards()
+                } catch (e: Exception) {
+                    e.printStackTrace()
+                    matchBannerMessage = "Gagal posting: ${e.message}"
+                }
+            }
+        }
+    }
+
+    fun loadFlashCards() {
+        viewModelScope.launch {
+            try {
+                val result = SupabaseNetwork.client.postgrest["flash_cards"].select(
+                    columns = io.github.jan.supabase.postgrest.query.Columns.raw("*, profiles(full_name, major)")
+                ) {
+                    order("created_at", Order.DESCENDING)
+                }
+
+                val joinedCards = result.decodeList<FlashCardWithProfile>()
+
+                cardsList = joinedCards.map { dbCard ->
+                    val namaAsli = dbCard.profiles?.fullName ?: "Tanpa Nama"
+
+                    FlashCard(
+                        userId = dbCard.userId,
+                        name = namaAsli,
+                        age = 20,
+                        badge = dbCard.profiles?.major ?: "UMN Student",
+                        distance = "Nearby",
+                        location = dbCard.location,
+                        title = dbCard.title,
+                        slotsRemaining = "1 Slot",
+                        tags = listOf("#FlashMatch"),
+                        imageUrl = dbCard.imageUrl
+                    )
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+                matchBannerMessage = "Error Load: ${e.message}"
+            }
         }
     }
 
@@ -82,18 +161,47 @@ class MainPageViewModel : ViewModel() {
         showIcebreakerSheet = true
     }
 
-    fun closeIcebreaker() {
-        showIcebreakerSheet = false
-    }
+    fun closeIcebreaker() { showIcebreakerSheet = false }
 
     fun sendIcebreaker(templateMessage: String) {
-        val targetName = selectedIcebreakerCard?.name ?: return
-        matchBannerMessage = "⚡ Icebreaker terkirim ke $targetName"
-        showIcebreakerSheet = false
-        nextCard()
+        val card = selectedIcebreakerCard ?: return
+        val currentUserId = SupabaseNetwork.client.auth.currentUserOrNull()?.id ?: return
+
+        viewModelScope.launch {
+            try {
+                val roomId = getChatRoomId(currentUserId, card.userId)
+                val newMessage = Message(
+                    id = UUID.randomUUID().toString(),
+                    chatRoomId = roomId,
+                    senderId = currentUserId,
+                    content = templateMessage,
+                    createdAt = Instant.now().toString()
+                )
+
+
+                SupabaseNetwork.client.postgrest["messages"].insert(newMessage)
+
+
+                delay(1500)
+
+
+                showIcebreakerSheet = false
+                navigateToChat = Pair(card.name, roomId)
+            } catch (e: Exception) {
+                matchBannerMessage = "Gagal: ${e.message}"
+            }
+        }
     }
 
-    fun dismissBanner() {
-        matchBannerMessage = null
-    }
+    fun resetNavigation() { navigateToChat = null }
+    fun dismissBanner() { matchBannerMessage = null }
 }
+
+@Serializable
+data class FlashCardDB(
+    val id: String,
+    @SerialName("user_id") val userId: String,
+    val title: String,
+    val location: String,
+    @SerialName("image_url") val imageUrl: String? = null
+)

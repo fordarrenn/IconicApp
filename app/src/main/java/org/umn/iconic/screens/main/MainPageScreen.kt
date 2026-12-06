@@ -1,8 +1,12 @@
 package org.umn.iconic.screens.main
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.*
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -19,11 +23,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
 import org.umn.iconic.components.*
 import org.umn.iconic.data.FlashCard
@@ -32,11 +38,19 @@ import org.umn.iconic.ui.theme.*
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MainPageScreen(
-    viewModel: MainPageViewModel = viewModel()
+    viewModel: MainPageViewModel = viewModel(),
+    onNavigateToChat: (String, String) -> Unit = { _, _ -> } // Bawa Nama Target & RoomId
 ) {
     val scrollState = rememberScrollState()
 
-    // Menghilangkan banner otomatis setelah 3 detik
+    // Pantau kalau match berhasil
+    LaunchedEffect(viewModel.navigateToChat) {
+        viewModel.navigateToChat?.let { (targetName, roomId) ->
+            onNavigateToChat(targetName, roomId)
+            viewModel.resetNavigation()
+        }
+    }
+
     LaunchedEffect(viewModel.matchBannerMessage) {
         if (viewModel.matchBannerMessage != null) {
             delay(3000)
@@ -45,7 +59,7 @@ fun MainPageScreen(
     }
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background, // Diubah ke dynamic background
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -83,7 +97,6 @@ fun MainPageScreen(
             ) {
                 PrivacyBlurPill()
 
-                // Filter Chips
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(viewModel.availableFilters) { f ->
                         val selected = viewModel.selectedFilter == f
@@ -124,13 +137,11 @@ fun MainPageScreen(
                 }
 
                 LookingForSomeoneCard(onCreateClick = { viewModel.openCreateSheet() })
-
                 WalledGardenInfoCard()
 
                 val activeCard = viewModel.currentCard
                 if (activeCard != null) {
                     FlashCardPreview(activeCard)
-
                     FlashActionRow(
                         onSkip = { viewModel.nextCard() },
                         onMatch = { viewModel.openIcebreaker(activeCard) }
@@ -147,11 +158,9 @@ fun MainPageScreen(
                         )
                     }
                 }
-
                 Spacer(Modifier.height(24.dp))
             }
 
-            // Banner Notifikasi
             AnimatedVisibility(
                 visible = viewModel.matchBannerMessage != null,
                 enter = slideInVertically(initialOffsetY = { -it }) + fadeIn(),
@@ -191,30 +200,27 @@ fun MainPageScreen(
         }
     }
 
-    // Modal Buat Flash Match
     if (viewModel.showCreateSheet) {
+        val context = LocalContext.current
         CreateFlashMatchModal(
             onDismiss = { viewModel.closeCreateSheet() },
-            onCreate = { title, location ->
-                viewModel.createNewFlashMatch(title, location)
+            onCreate = { title, location, imageUri ->
+                viewModel.createNewFlashMatch(context, title, location, imageUri)
             }
         )
     }
 
-    // Bottom Sheet Icebreaker
     val selectedCard = viewModel.selectedIcebreakerCard
     if (viewModel.showIcebreakerSheet && selectedCard != null) {
         IcebreakerBottomSheet(
             card = selectedCard,
             onDismiss = { viewModel.closeIcebreaker() },
-            onSelectTemplate = { message ->
-                viewModel.sendIcebreaker(message)
-            }
+            onSelectTemplate = { message -> viewModel.sendIcebreaker(message) }
         )
     }
 }
 
-// --- Komponen Pendukung Tampilan (UI-only) ---
+// --- KOMPONEN UI (JANGAN DIHAPUS) ---
 
 @Composable
 private fun PrivacyBlurPill() {
@@ -238,7 +244,7 @@ private fun PrivacyBlurPill() {
 private fun LookingForSomeoneCard(onCreateClick: () -> Unit) {
     Card(
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), // Diubah ke dynamic surface
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(1.dp)
     ) {
         Row(
@@ -270,7 +276,7 @@ private fun LookingForSomeoneCard(onCreateClick: () -> Unit) {
 private fun WalledGardenInfoCard() {
     Card(
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), // Diubah ke dynamic surface
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(1.dp)
     ) {
         Row(Modifier.fillMaxWidth().padding(10.dp)) {
@@ -311,7 +317,15 @@ private fun FlashCardPreview(card: FlashCard) {
                     .background(Color(0xFF2A2540)),
                 contentAlignment = Alignment.Center
             ) {
-                if (card.imageRes != null) {
+                // TAMBAHAN: Cek gambar dari Supabase dulu
+                if (card.imageUrl != null) {
+                    AsyncImage(
+                        model = card.imageUrl,
+                        contentDescription = card.name,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else if (card.imageRes != null) {
                     Image(
                         painter = painterResource(id = card.imageRes),
                         contentDescription = card.name,
@@ -404,7 +418,7 @@ private fun IcebreakerBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface // Diubah ke dynamic surface
+        containerColor = MaterialTheme.colorScheme.surface
     ) {
         Column(
             Modifier
@@ -457,14 +471,23 @@ private fun IcebreakerBottomSheet(
     }
 }
 
+// FUNGSI YANG BARU DENGAN GAMBAR & GALERI
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CreateFlashMatchModal(
     onDismiss: () -> Unit,
-    onCreate: (String, String) -> Unit
+    onCreate: (String, String, Uri?) -> Unit
 ) {
     var title by remember { mutableStateOf("") }
     var location by remember { mutableStateOf("Kantin C") }
+    var selectedImageUri by remember { mutableStateOf<Uri?>(null) }
+
+    // Launcher untuk buka Galeri HP
+    val galleryLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri: Uri? ->
+        selectedImageUri = uri
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -489,11 +512,35 @@ private fun CreateFlashMatchModal(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
+
+                // AREA PREVIEW GAMBAR & TOMBOL GALERI
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(120.dp)
+                        .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(12.dp))
+                        .clickable { galleryLauncher.launch("image/*") },
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (selectedImageUri != null) {
+                        AsyncImage(
+                            model = selectedImageUri,
+                            contentDescription = "Selected Image",
+                            modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)),
+                            contentScale = ContentScale.Crop
+                        )
+                    } else {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(Icons.Default.Add, null, tint = MaterialTheme.colorScheme.onSurface)
+                            Text("Tap to add photo (Galeri)", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
             }
         },
         confirmButton = {
             Button(
-                onClick = { onCreate(title, location) },
+                onClick = { onCreate(title, location, selectedImageUri) },
                 colors = ButtonDefaults.buttonColors(containerColor = PurplePrimary)
             ) { Text("Post") }
         },

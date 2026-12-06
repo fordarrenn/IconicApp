@@ -41,6 +41,11 @@ fun ChatListScreen(
         return
     }
 
+    // Refresh daftar chat setiap kali layar ini dibuka
+    LaunchedEffect(Unit) {
+        viewModel.loadActiveChats()
+    }
+
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
@@ -50,23 +55,15 @@ fun ChatListScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconicLogo()
                         Spacer(Modifier.width(8.dp))
-                        TagChip(
-                            "3 New",
-                            containerColor = WarningAmber.copy(alpha = 0.15f),
-                            contentColor = WarningAmber,
-                            fontSize = 10
-                        )
+                        TagChip("3 New", containerColor = WarningAmber.copy(alpha = 0.15f), contentColor = WarningAmber, fontSize = 10)
                     }
                 },
                 actions = {
+                    IconButton(onClick = {}) { Icon(Icons.Default.Notifications, null, tint = MaterialTheme.colorScheme.onBackground) }
                     IconButton(onClick = {}) {
-                        Icon(Icons.Default.Notifications, null, tint = MaterialTheme.colorScheme.onBackground)
-                    }
-                    IconButton(onClick = {}) {
-                        Box(
-                            Modifier.size(32.dp).clip(CircleShape).background(PurplePrimary),
-                            contentAlignment = Alignment.Center
-                        ) { Icon(Icons.Default.Add, null, tint = Color.White, modifier = Modifier.size(18.dp)) }
+                        Box(Modifier.size(32.dp).clip(CircleShape).background(PurplePrimary), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Default.Add, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                        }
                     }
                 }
             )
@@ -94,8 +91,22 @@ fun ChatListScreen(
                 )
             )
 
-            // Categories
-            val cats = listOf("All (4)", "⚡ Flash Match/Online (2)", "Request (1)")
+            if (viewModel.errorMessage != null) {
+                Card(colors = CardDefaults.cardColors(containerColor = Color.Red), modifier = Modifier.fillMaxWidth()) {
+                    Text(text = viewModel.errorMessage!!, color = Color.White, fontSize = 12.sp, modifier = Modifier.padding(12.dp))
+                }
+            }
+
+            val totalChats = viewModel.allChats.size
+            val onlineChats = viewModel.allChats.count { it.status == "accepted" }
+            val requestChats = viewModel.allChats.count { it.status == "pending" }
+
+            val cats = listOf(
+                "All ($totalChats)",
+                "⚡ Flash Match/Online ($onlineChats)",
+                "Request ($requestChats)"
+            )
+
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(cats) { c ->
                     val categoryName = c.substringBefore(" (")
@@ -114,48 +125,16 @@ fun ChatListScreen(
                 }
             }
 
-            // Flash Match card
-            Card(
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(1.dp)
-            ) {
-                Column(Modifier.padding(14.dp)) {
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text("⚡ FLASH MATCH", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = WarningAmber)
-                        Text("5 Connected", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    Text("Siap to-do-list match kecil/mahasiswa", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Spacer(Modifier.height(12.dp))
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        items(MockData.flashMatches) { m ->
-                            FlashMatchItem(m.name, m.distance) {
-                                // FIXED: Mock data needs 2 arguments. We use m.name as a fake ID.
-                                val mockRoomId = getChatRoomId(currentUserId, m.name)
-                                onChatClick(m.name, mockRoomId)
-                            }
-                        }
-                    }
-                }
-            }
-
             SectionHeader("ACTIVE CHAT", "Mark as read", {})
 
             if(viewModel.searchedUsers.isNotEmpty()){
-                Text(
-                    "Search Results",
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(top = 8.dp)
-                )
+                Text("Search Results", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
                 viewModel.searchedUsers.forEach { user ->
                     ActiveChatItem(
                         name = user.name ?: "Unknown User",
                         time = "",
-                        badge = "",
-                        tag = "ID: ${user.id}",
+                        badge = user.major ?: "",
+                        tag = "ID: ${user.id.take(5)}...",
                         message = "Tap to start chatting",
                         onClick = {
                             val generatedRoomId = getChatRoomId(currentUserId, user.id)
@@ -164,21 +143,21 @@ fun ChatListScreen(
                     )
                 }
             } else {
-                MockData.chats.forEach { c ->
-                    ActiveChatItem(
-                        name = c.name,
-                        time = c.time,
-                        badge = c.badge,
-                        tag = c.tag,
-                        message = c.message,
-                        onClick = {
-                            val mockRoomId = getChatRoomId(currentUserId, c.name)
-                            onChatClick(c.name, mockRoomId)
-                        }
-                    )
+                if (viewModel.activeChats.isEmpty()) {
+                    Text("Belum ada obrolan di kategori ini.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+                } else {
+                    viewModel.activeChats.forEach { c ->
+                        ActiveChatItem(
+                            name = c.targetName,
+                            time = "Baru saja",
+                            badge = c.targetName.take(3).uppercase(), // <-- UBAH INI (Kotak abu-abu hilang)
+                            tag = if (c.status == "pending") "⏳ Menunggu Persetujuan" else "",
+                            message = c.lastMessage,
+                            onClick = { onChatClick(c.targetName, c.roomId) }
+                        )
+                    }
                 }
             }
-
             Spacer(Modifier.height(24.dp))
         }
     }
