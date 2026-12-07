@@ -279,7 +279,7 @@ fun MapsScreen(
                 }
             }
 
-            // Bottom Card (Menampilkan Profil Teman yang Dipilih / Diklik)
+
             Card(shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
                 Column(Modifier.padding(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -303,7 +303,7 @@ fun MapsScreen(
                                 Text(user.major ?: "Student", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
 
-                            // Tombol Zoom ke Lokasi Teman
+
                             OutlinedButton(
                                 onClick = {
                                     coroutineScope.launch {

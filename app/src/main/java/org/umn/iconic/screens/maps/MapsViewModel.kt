@@ -31,7 +31,7 @@ class MapsViewModel : ViewModel() {
     var isLocationPermissionGranted by mutableStateOf(false)
         private set
 
-    // FUNGSI INI YANG MENYIMPAN LOKASI KE SUPABASE
+
     fun updateRealLocation(latLng: LatLng) {
         realLocation = latLng
 
