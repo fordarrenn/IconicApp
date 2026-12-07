@@ -33,6 +33,7 @@ import io.github.jan.supabase.gotrue.auth
 import io.github.jan.supabase.postgrest.postgrest
 import kotlinx.coroutines.launch
 import org.umn.iconic.components.*
+import org.umn.iconic.data.Message
 import org.umn.iconic.data.UserProfile
 import org.umn.iconic.network.SupabaseNetwork
 import org.umn.iconic.screens.chat.getChatRoomId
@@ -41,7 +42,6 @@ import org.umn.iconic.screens.chat.getChatRoomId
 @Composable
 fun MapsScreen(
     isGpsBlurEnabled: Boolean,
-    // THIS MATCHES YOUR NAV FILE:
     onOpenChat: (userName: String, chatRoomId: String) -> Unit = { _, _ -> },
     onOpenProfile: () -> Unit = {},
     viewModel: MapsViewModel = viewModel()
@@ -51,17 +51,41 @@ fun MapsScreen(
 
     val currentUserId = remember { SupabaseNetwork.client.auth.currentUserOrNull()?.id ?: "" }
     val coroutineScope = rememberCoroutineScope()
-    var targetUserProfile by remember { mutableStateOf<UserProfile?>(null) }
 
+    // STATE UNTUK MENYIMPAN BANYAK TEMAN
+    var matchedFriends by remember { mutableStateOf<List<UserProfile>>(emptyList()) }
+    var selectedFriend by remember { mutableStateOf<UserProfile?>(null) }
+
+    // CARI SEMUA TEMAN YANG SUDAH MATCH
     LaunchedEffect(Unit) {
         coroutineScope.launch {
             try {
-                val result = SupabaseNetwork.client.postgrest["profiles"]
-                    .select {
-                        filter { neq("id", currentUserId) }
-                        limit(1)
+                // 1. Ambil SEMUA chat room yang statusnya accepted
+                val chatResult = SupabaseNetwork.client.postgrest["messages"].select {
+                    filter {
+                        like("chat_room_id", "%$currentUserId%")
+                        eq("status", "accepted")
                     }
-                targetUserProfile = result.decodeSingleOrNull<UserProfile>()
+                }
+                val matchedMessages = chatResult.decodeList<Message>()
+
+                // 2. Kumpulkan semua ID teman
+                val friendIds = matchedMessages.mapNotNull { msg ->
+                    msg.chatRoomId.replace(currentUserId, "").replace("_", "").trim()
+                }.distinct()
+
+                // 3. Ambil profil mereka semua sekaligus
+                if (friendIds.isNotEmpty()) {
+                    val profileResult = SupabaseNetwork.client.postgrest["profiles"].select {
+                        filter { isIn("id", friendIds) } // Ambil banyak ID
+                    }
+                    matchedFriends = profileResult.decodeList<UserProfile>()
+
+                    // Pilih teman pertama sebagai default tampilan di kartu bawah
+                    if (matchedFriends.isNotEmpty()) {
+                        selectedFriend = matchedFriends.first()
+                    }
+                }
             } catch (e: Exception) {
                 e.printStackTrace()
             }
@@ -206,11 +230,31 @@ fun MapsScreen(
                     cameraPositionState = cameraPositionState,
                     properties = MapProperties(isMyLocationEnabled = viewModel.isLocationPermissionGranted)
                 ) {
+                    // Marker Kampus
                     Marker(state = MarkerState(position = viewModel.umnLocation), title = "UMN Gedung C", snippet = "Universitas Multimedia Nusantara")
+
+                    // Marker Diri Sendiri
                     if (isGpsBlurEnabled) {
                         Circle(center = displayLocation, radius = 100.0, fillColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.25f), strokeColor = MaterialTheme.colorScheme.primary, strokeWidth = 2f)
                     } else {
                         Marker(state = MarkerState(position = displayLocation), title = "You are here (Precise)")
+                    }
+
+                    // MARKER SEMUA TEMAN YANG SUDAH MATCH
+                    matchedFriends.forEach { user ->
+                        if (user.lastLatitude != null && user.lastLongitude != null) {
+                            val targetLoc = LatLng(user.lastLatitude!!, user.lastLongitude!!)
+                            Marker(
+                                state = MarkerState(position = targetLoc),
+                                title = user.name ?: "Teman",
+                                snippet = "Lokasi Terkini",
+                                icon = com.google.android.gms.maps.model.BitmapDescriptorFactory.defaultMarker(com.google.android.gms.maps.model.BitmapDescriptorFactory.HUE_BLUE),
+                                onClick = {
+                                    selectedFriend = user // Jika pin diklik, kartu di bawah berubah
+                                    false
+                                }
+                            )
+                        }
                     }
                 }
 
@@ -235,7 +279,7 @@ fun MapsScreen(
                 }
             }
 
-            // Bottom Card (Online User)
+            // Bottom Card (Menampilkan Profil Teman yang Dipilih / Diklik)
             Card(shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
                 Column(Modifier.padding(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -243,14 +287,14 @@ fun MapsScreen(
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
                             Text("Campus Radar", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
-                            Text("Nearby Student", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("${matchedFriends.size} teman terhubung", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         TagChip("Online", containerColor = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer, fontSize = 10)
                     }
                     Spacer(Modifier.height(12.dp))
 
-                    if (targetUserProfile != null) {
-                        val user = targetUserProfile!!
+                    if (selectedFriend != null) {
+                        val user = selectedFriend!!
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             AvatarBadge(size = 40)
                             Spacer(Modifier.width(10.dp))
@@ -258,18 +302,31 @@ fun MapsScreen(
                                 Text(user.name ?: "Unknown", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface)
                                 Text(user.major ?: "Student", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            // FIXED: onOpenProfile takes no arguments now
-                            OutlinedButton(onClick = { onOpenProfile() }, shape = RoundedCornerShape(20.dp)) {
-                                Text("See Profile", fontSize = 11.sp)
+
+                            // Tombol Zoom ke Lokasi Teman
+                            OutlinedButton(
+                                onClick = {
+                                    coroutineScope.launch {
+                                        if (user.lastLatitude != null && user.lastLongitude != null) {
+                                            cameraPositionState.animate(
+                                                CameraUpdateFactory.newLatLngZoom(
+                                                    LatLng(user.lastLatitude!!, user.lastLongitude!!), 18f
+                                                )
+                                            )
+                                        }
+                                    }
+                                },
+                                shape = RoundedCornerShape(20.dp)
+                            ) {
+                                Icon(Icons.Default.MyLocation, null, modifier = Modifier.size(14.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Lokasi", fontSize = 11.sp)
                             }
                         }
                         Spacer(Modifier.height(10.dp))
-                        Text("Let's hang out! 🎮", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
-                        Spacer(Modifier.height(6.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            TagChip("#Hangout", containerColor = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer)
-                        }
+                        Text("Kalian sudah match! Yuk ngobrol. 🎮", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
                         Spacer(Modifier.height(12.dp))
+
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(
                                 onClick = {
@@ -282,17 +339,11 @@ fun MapsScreen(
                             ) {
                                 Icon(Icons.Default.Bolt, null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text("Send Icebreaker", fontSize = 12.sp)
-                            }
-                            // FIXED: onOpenProfile takes no arguments now
-                            OutlinedButton(onClick = { onOpenProfile() }, shape = RoundedCornerShape(24.dp)) {
-                                Icon(Icons.Default.Person, null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text("Profile", fontSize = 12.sp)
+                                Text("Kirim Pesan", fontSize = 12.sp)
                             }
                         }
                     } else {
-                        CircularProgressIndicator(modifier = Modifier.align(Alignment.CenterHorizontally))
+                        Text("Belum ada teman yang match. Terima chat dulu di menu Chat!", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 16.dp))
                     }
                 }
             }

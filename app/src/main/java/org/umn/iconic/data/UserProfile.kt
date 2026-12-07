@@ -13,5 +13,7 @@ data class UserProfile(
     val email: String = "",
     val major: String = "",
     val age: Int? = null,
-    @SerialName("photo_url") val photoUrl: String? = null
+    @SerialName("photo_url") val photoUrl: String? = null,
+    @SerialName("last_latitude") val lastLatitude: Double? = null,
+    @SerialName("last_longitude") val lastLongitude: Double? = null
 )
