@@ -33,27 +33,20 @@ class ProfileViewModel(context: Context) : ViewModel() {
         private set
 
     init {
-        Log.d("CEK_USER_ID", "Current user ID: $currentUserId")
         loadProfile()
     }
 
     fun loadProfile() {
         val userId = currentUserId
-        if (userId.isBlank()) {
-            Log.e("PROFILE", "No logged-in user")
-            return
-        }
+        if (userId.isBlank()) return
 
         viewModelScope.launch {
             isLoading = true
-
             try {
                 val remoteProfile = SupabaseNetwork.client
                     .postgrest["profiles"]
                     .select {
-                        filter {
-                            eq("id", userId)
-                        }
+                        filter { eq("id", userId) }
                     }
                     .decodeSingleOrNull<UserProfile>()
 
@@ -62,12 +55,11 @@ class ProfileViewModel(context: Context) : ViewModel() {
                 } else {
                     userProfile = UserProfile(
                         id = userId,
-                        name = "Login page BYPASSED (jgn upload foto plis)",
+                        name = "Login page BYPASSED",
                         email = "-",
                         major = "-"
                     )
                 }
-
             } catch (e: Exception) {
                 Log.e("SUPABASE_ERROR", "Failed to load profile", e)
             } finally {
@@ -79,11 +71,7 @@ class ProfileViewModel(context: Context) : ViewModel() {
     fun uploadPhoto(uri: Uri) {
         val userId = currentUserId
         if (userId.isBlank()) {
-            Toast.makeText(
-                appContext,
-                "You are not logged in",
-                Toast.LENGTH_LONG
-            ).show()
+            Toast.makeText(appContext, "You are not logged in", Toast.LENGTH_LONG).show()
             return
         }
 
@@ -91,25 +79,17 @@ class ProfileViewModel(context: Context) : ViewModel() {
 
         viewModelScope.launch {
             isUploadingPhoto = true
-
             try {
                 val bytes = appContext.contentResolver
                     .openInputStream(uri)
                     ?.use { it.readBytes() }
 
                 if (bytes == null) {
-                    Toast.makeText(
-                        appContext,
-                        "Failed to read image",
-                        Toast.LENGTH_SHORT
-                    ).show()
+                    Toast.makeText(appContext, "Failed to read image", Toast.LENGTH_SHORT).show()
                     return@launch
                 }
 
-                val fileName =
-                    "$userId-${System.currentTimeMillis()}.jpg"
-
-                Log.d("UPLOAD_DEBUG", "Uploading $fileName")
+                val fileName = "$userId-${System.currentTimeMillis()}.jpg"
 
                 SupabaseNetwork.client.storage
                     .from("avatars")
@@ -119,34 +99,20 @@ class ProfileViewModel(context: Context) : ViewModel() {
                     .from("avatars")
                     .publicUrl(fileName)
 
-                Log.d("UPLOAD_DEBUG", "Upload successful: $publicUrl")
-
                 saveProfileToDbAndSupabase(publicUrl)
 
-                Toast.makeText(
-                    appContext,
-                    "Photo uploaded successfully!",
-                    Toast.LENGTH_SHORT
-                ).show()
+                Toast.makeText(appContext, "Photo uploaded successfully!", Toast.LENGTH_SHORT).show()
 
             } catch (e: Exception) {
                 Log.e("UPLOAD_DEBUG", "Upload failed", e)
-
-                Toast.makeText(
-                    appContext,
-                    "Upload failed: ${e.message}",
-                    Toast.LENGTH_LONG
-                ).show()
-
+                Toast.makeText(appContext, "Upload failed: ${e.message}", Toast.LENGTH_LONG).show()
             } finally {
                 isUploadingPhoto = false
             }
         }
     }
 
-    fun saveProfileToDbAndSupabase(
-        photoUrl: String? = userProfile?.photoUrl
-    ) {
+    fun saveProfileToDbAndSupabase(photoUrl: String? = userProfile?.photoUrl) {
         val profile = userProfile?.copy(photoUrl = photoUrl) ?: return
 
         viewModelScope.launch {
@@ -156,8 +122,6 @@ class ProfileViewModel(context: Context) : ViewModel() {
                     .upsert(profile)
 
                 userProfile = profile
-
-                Log.d("SUPABASE_PROFILE", "Profile saved successfully")
 
             } catch (e: Exception) {
                 Log.e("SUPABASE_PROFILE", "Failed to save profile", e)

@@ -10,5 +10,5 @@ data class Message(
     @SerialName("sender_id") val senderId: String,
     val content: String,
     @SerialName("created_at") val createdAt: String,
-    val status: String? = null // <-- TAMBAHAN BARU
+    val status: String? = null
 )

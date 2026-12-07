@@ -21,6 +21,8 @@ fun AppNavGraph(
     viewModel: MainViewModel = viewModel()
 ) {
     val navController = rememberNavController()
+    // INI DIA: Kita panggil AppNavigator yang dibuat temanmu
+    val appNavigator = rememberAppNavigator(navController)
     val loginRouteWithArg = "${AuthScreen.Login.route}?email={email}"
 
     NavHost(
@@ -41,12 +43,11 @@ fun AppNavGraph(
             LoginScreen(
                 initialEmail = prefilledEmail,
                 onLoginSuccess = {
-                    navController.navigate(AppScreen.MainPages.route) {
-                        popUpTo(loginRouteWithArg) { inclusive = true }
-                    }
+                    // Gunakan fungsi dari AppNavigator
+                    appNavigator.navigateToMainAfterAuth()
                 },
                 onNavigateToSignup = {
-                    navController.navigate(AuthScreen.SignUp.route)
+                    appNavigator.navigateTo(AuthScreen.SignUp.route)
                 }
             )
         }
@@ -55,13 +56,10 @@ fun AppNavGraph(
             SignupScreen(
                 onSignupSuccess = { registeredEmail ->
                     val encodedEmail = Uri.encode(registeredEmail)
-                    navController.navigate("${AuthScreen.Login.route}?email=$encodedEmail") {
-                        popUpTo(AuthScreen.SignUp.route) { inclusive = true }
-                        launchSingleTop = true
-                    }
+                    appNavigator.navigateTo("${AuthScreen.Login.route}?email=$encodedEmail")
                 },
                 onNavigateToLogin = {
-                    navController.popBackStack()
+                    appNavigator.back()
                 }
             )
         }
@@ -69,6 +67,7 @@ fun AppNavGraph(
         composable(AppScreen.MainPages.route) {
             MainScreenWithBottomBar(
                 rootNavController = navController,
+                appNavigator = appNavigator, // Kirim appNavigator ke MainScreenWithBottomBar
                 isGpsBlurEnabled = viewModel.isGpsBlurEnabled,
                 isDarkModeEnabled = viewModel.isDarkModeEnabled,
                 onDarkModeChanged = { viewModel.updateDarkMode(it) }
@@ -79,14 +78,11 @@ fun AppNavGraph(
             SettingsScreen(
                 isDarkModeEnabled = viewModel.isDarkModeEnabled,
                 isGpsBlurEnabled = viewModel.isGpsBlurEnabled,
-                onBack = { navController.popBackStack() },
+                onBack = { appNavigator.back() },
                 onDarkModeChanged = { viewModel.updateDarkMode(it) },
                 onGpsBlurChanged = { viewModel.updateGpsBlur(it) },
                 onLogout = {
-                    navController.navigate("${AuthScreen.Login.route}?email=") {
-                        popUpTo(0) { inclusive = true }
-                        launchSingleTop = true
-                    }
+                    appNavigator.logout()
                 }
             )
         }
@@ -104,7 +100,7 @@ fun AppNavGraph(
 
             ChatRoomScreen(
                 userName = userName,
-                onBackClick = { navController.popBackStack() },
+                onBackClick = { appNavigator.back() },
                 chatRoomId = chatRoomId,
                 currentUserId = currentUserId
             )

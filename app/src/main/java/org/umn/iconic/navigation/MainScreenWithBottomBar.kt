@@ -21,6 +21,7 @@ import org.umn.iconic.screens.profile.ProfileScreen
 @Composable
 fun MainScreenWithBottomBar(
     rootNavController: NavHostController,
+    appNavigator: AppNavigator, // <-- TAMBAHKAN INI
     isGpsBlurEnabled: Boolean,
     isDarkModeEnabled: Boolean,
     onDarkModeChanged: (Boolean) -> Unit
@@ -62,7 +63,6 @@ fun MainScreenWithBottomBar(
         }
     ) { innerPadding ->
         Box(Modifier.padding(innerPadding).fillMaxSize()) {
-            // NavHost khusus di dalam area tab bawah dengan Surface background dinamis
             NavHost(
                 navController = tabNavController,
                 startDestination = AppScreen.MainPages.route
@@ -74,8 +74,8 @@ fun MainScreenWithBottomBar(
                     ) {
                         MainPageScreen(
                             onNavigateToChat = { targetName, roomId ->
-                                // Sesuaikan format rute dengan yang dipakai MapsScreen temanmu
-                                rootNavController.navigate("chat_room/$targetName/$roomId")
+                                // GUNAKAN APP NAVIGATOR DI SINI
+                                appNavigator.navigateTo("chat_room/$targetName/$roomId")
                             }
                         )
                     }
@@ -88,8 +88,8 @@ fun MainScreenWithBottomBar(
                         MapsScreen(
                             isGpsBlurEnabled = isGpsBlurEnabled,
                             onOpenChat = { userName, chatRoomId ->
-                                // Navigate with BOTH variables
-                                rootNavController.navigate("chat_room/$userName/$chatRoomId")
+                                // GUNAKAN APP NAVIGATOR DI SINI
+                                appNavigator.navigateTo("chat_room/$userName/$chatRoomId")
                             },
                             onOpenProfile = {
                                 tabNavController.navigate(AppScreen.Profile.route)
@@ -104,8 +104,8 @@ fun MainScreenWithBottomBar(
                     ) {
                         ChatListScreen(
                             onChatClick = { targetUser, chatRoomId ->
-                                // Navigate with BOTH variables
-                                rootNavController.navigate("chat_room/$targetUser/$chatRoomId")
+                                // GUNAKAN APP NAVIGATOR DI SINI
+                                appNavigator.navigateTo("chat_room/$targetUser/$chatRoomId")
                             }
                         )
                     }
@@ -118,7 +118,7 @@ fun MainScreenWithBottomBar(
                         ProfileScreen(
                             isDarkModeEnabled = isDarkModeEnabled,
                             onDarkModeChanged = onDarkModeChanged,
-                            onOpenSettings = { rootNavController.navigate(SubScreen.Settings.route) }
+                            onOpenSettings = { appNavigator.navigateTo(SubScreen.Settings.route) }
                         )
                     }
                 }

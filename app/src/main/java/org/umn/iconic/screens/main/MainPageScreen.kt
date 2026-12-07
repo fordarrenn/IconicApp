@@ -43,7 +43,7 @@ fun MainPageScreen(
 ) {
     val scrollState = rememberScrollState()
 
-    // Pantau kalau match berhasil
+
     LaunchedEffect(viewModel.navigateToChat) {
         viewModel.navigateToChat?.let { (targetName, roomId) ->
             onNavigateToChat(targetName, roomId)
