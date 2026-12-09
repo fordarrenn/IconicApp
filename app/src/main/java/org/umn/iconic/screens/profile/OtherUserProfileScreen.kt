@@ -52,7 +52,7 @@ fun OtherUserProfileScreen(
 
     val profile = viewModel.userProfile
     val displayName = profile?.name?.trim()?.takeIf { it.isNotBlank() }
-        ?: if (viewModel.isLoading) "Loading profile..." else "Student"
+        ?: if (viewModel.isLoading) "Loading profile..." else "User"
     val photoModel = profile?.photoUrl?.trim()?.takeIf { it.isNotBlank() && it.startsWith("http") }
 
     Scaffold(
@@ -73,7 +73,7 @@ fun OtherUserProfileScreen(
                 },
                 title = {
                     Text(
-                        text = "Student Profile",
+                        text = "User Profile",
                         fontWeight = FontWeight.Bold,
                         fontSize = 18.sp,
                         color = MaterialTheme.colorScheme.onBackground

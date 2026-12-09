@@ -9,7 +9,14 @@ import io.github.jan.supabase.gotrue.auth
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Order
+import io.github.jan.supabase.postgrest.query.filter.FilterOperator
 import io.github.jan.supabase.postgrest.rpc
+import io.github.jan.supabase.realtime.PostgresAction
+import io.github.jan.supabase.realtime.RealtimeChannel
+import io.github.jan.supabase.realtime.channel
+import io.github.jan.supabase.realtime.decodeRecord
+import io.github.jan.supabase.realtime.postgresChangeFlow
+import io.github.jan.supabase.realtime.realtime
 import kotlinx.coroutines.launch
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -17,12 +24,15 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.umn.iconic.data.Message
 import org.umn.iconic.network.SupabaseNetwork
+import java.time.Instant
 
 @Serializable
 data class ChatRoomListRow(
     val id: String,
     @SerialName("user1_id") val user1Id: String? = null,
-    @SerialName("user2_id") val user2Id: String? = null
+    @SerialName("user2_id") val user2Id: String? = null,
+    @SerialName("last_read_by_user1") val lastReadByUser1: String? = null,
+    @SerialName("last_read_by_user2") val lastReadByUser2: String? = null
 )
 
 @Serializable
@@ -58,12 +68,15 @@ data class ChatPreviewUI(
     val targetUserId: String,
     val targetName: String,
     val lastMessage: String,
+    val lastMessageAt: String = "",
+    val unreadCount: Int = 0,
     val status: String,
     val photoUrl: String? = null
 )
 
 class ChatViewModel : ViewModel() {
     private val supabase = SupabaseNetwork.client
+    private var messageChannel: RealtimeChannel? = null
 
     var searchQuery by mutableStateOf("")
         private set
@@ -95,9 +108,11 @@ class ChatViewModel : ViewModel() {
         private set
     var notificationError by mutableStateOf<String?>(null)
 
-    init { loadActiveChats() }
+    init {
+        loadActiveChats()
+        listenForNewMessages()
+    }
 
-    // Search bar utama hanya memfilter chat yang sudah ada di daftar.
     fun updateSearchQuery(query: String) {
         searchQuery = query
         filterChats()
@@ -109,15 +124,36 @@ class ChatViewModel : ViewModel() {
         filterChats()
     }
 
-    private fun filterChats() {
+    private fun parseInstantSafe(raw: String?): Instant {
+        if (raw.isNullOrBlank()) return Instant.EPOCH
+        return try {
+            Instant.parse(raw)
+        } catch (_: Exception) {
+            Instant.EPOCH
+        }
+    }
+
+    private fun sortAndFilterChats(source: List<ChatPreviewUI>) {
+        val sorted = source.sortedByDescending { parseInstantSafe(it.lastMessageAt) }
+        allChats = sorted
+
         val byCategory = when (selectedCategory) {
-            "Online" -> allChats.filter { it.status.equals("accepted", true) }
-            "Request" -> allChats.filter { it.status.equals("pending", true) }
-            else -> allChats
+            "⚡ Flash Match/Online", "Online" -> sorted.filter { it.status.equals("accepted", true) }
+            "Request" -> sorted.filter { it.status.equals("pending", true) }
+            else -> sorted
         }
-        activeChats = if (searchQuery.isBlank()) byCategory else byCategory.filter {
-            it.targetName.contains(searchQuery.trim(), ignoreCase = true)
+        activeChats = if (searchQuery.isBlank()) {
+            byCategory
+        } else {
+            byCategory.filter {
+                it.targetName.contains(searchQuery.trim(), ignoreCase = true) ||
+                        it.lastMessage.contains(searchQuery.trim(), ignoreCase = true)
+            }
         }
+    }
+
+    private fun filterChats() {
+        sortAndFilterChats(allChats)
     }
 
     fun loadActiveChats() {
@@ -126,10 +162,9 @@ class ChatViewModel : ViewModel() {
             return
         }
         viewModelScope.launch {
-            isLoading = true
+            isLoading = allChats.isEmpty()
             errorMessage = null
             try {
-                // ROOM
                 val roomsAsUser1 = supabase.postgrest["chat_rooms"].select {
                     filter { eq("user1_id", currentUserId) }
                 }.decodeList<ChatRoomListRow>()
@@ -146,36 +181,98 @@ class ChatViewModel : ViewModel() {
                         else -> null
                     } ?: continue
 
-                    val lastMessage = try {
+                    val roomMessages = try {
                         supabase.postgrest["messages"].select {
                             filter { eq("chat_room_id", room.id) }
                             order("created_at", Order.DESCENDING)
-                        }.decodeList<Message>().firstOrNull()
-                    } catch (_: Exception) { null }
+                        }.decodeList<Message>()
+                    } catch (_: Exception) {
+                        emptyList()
+                    }
+
+                    val lastMessage = roomMessages.firstOrNull()
+                    val myLastReadRaw = if (room.user1Id == currentUserId) {
+                        room.lastReadByUser1
+                    } else {
+                        room.lastReadByUser2
+                    }
+                    val myLastReadInstant = parseInstantSafe(myLastReadRaw)
+
+                    val unreadCount = roomMessages.count { msg ->
+                        msg.senderId != currentUserId &&
+                                parseInstantSafe(msg.createdAt).isAfter(myLastReadInstant)
+                    }
 
                     val profile = try {
                         supabase.postgrest["profiles"].select(
                             columns = Columns.list("id", "full_name", "student_id", "major", "photo_url")
                         ) { filter { eq("id", otherUserId) } }
                             .decodeSingleOrNull<ChatProfileResult>()
-                    } catch (_: Exception) { null }
+                    } catch (_: Exception) {
+                        null
+                    }
 
                     previews += ChatPreviewUI(
                         roomId = room.id,
                         targetUserId = otherUserId,
                         targetName = profile?.name?.takeIf { it.isNotBlank() } ?: "User",
                         lastMessage = lastMessage?.content ?: "No message yet!",
+                        lastMessageAt = lastMessage?.createdAt ?: "",
+                        unreadCount = unreadCount,
                         status = lastMessage?.status ?: "accepted",
                         photoUrl = profile?.photoUrl
                     )
                 }
-                allChats = previews.sortedByDescending { it.roomId }
-                filterChats()
+                sortAndFilterChats(previews)
             } catch (e: Exception) {
                 errorMessage = "Failed to load chat: ${e.message ?: "Check your connection and try again!"}"
             } finally {
                 isLoading = false
             }
+        }
+    }
+
+    private fun listenForNewMessages() {
+        val currentUserId = supabase.auth.currentUserOrNull()?.id ?: return
+        val channel = supabase.channel("chat_list_messages_$currentUserId")
+        messageChannel = channel
+
+        val inserts = channel.postgresChangeFlow<PostgresAction.Insert>(schema = "public") {
+            table = "messages"
+        }
+
+        viewModelScope.launch {
+            inserts.collect { action ->
+                val incoming = action.decodeRecord<Message>()
+                val existingIndex = allChats.indexOfFirst { it.roomId == incoming.chatRoomId }
+
+                if (existingIndex >= 0) {
+                    val existing = allChats[existingIndex]
+                    val nextUnread = if (incoming.senderId != currentUserId) {
+                        existing.unreadCount + 1
+                    } else {
+                        existing.unreadCount
+                    }
+                    val updatedItem = existing.copy(
+                        lastMessage = incoming.content,
+                        lastMessageAt = incoming.createdAt,
+                        unreadCount = nextUnread,
+                        status = incoming.status ?: existing.status
+                    )
+                    val updatedList = allChats.toMutableList().apply {
+                        this[existingIndex] = updatedItem
+                    }
+                    sortAndFilterChats(updatedList)
+                } else if (incoming.chatRoomId.contains(currentUserId)) {
+                    loadActiveChats()
+                }
+            }
+        }
+
+        viewModelScope.launch {
+            try {
+                channel.subscribe(blockUntilSubscribed = true)
+            } catch (_: Exception) { }
         }
     }
 
@@ -259,6 +356,13 @@ class ChatViewModel : ViewModel() {
             } catch (e: Exception) {
                 notificationError = "Failed to mark notification: ${e.message}"
             }
+        }
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        messageChannel?.let { channel ->
+            viewModelScope.launch { supabase.realtime.removeChannel(channel) }
         }
     }
 }

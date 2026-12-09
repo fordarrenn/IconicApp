@@ -27,7 +27,6 @@ import io.github.jan.supabase.gotrue.auth
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.umn.iconic.components.*
-import org.umn.iconic.data.MockData
 import org.umn.iconic.network.SupabaseNetwork
 import org.umn.iconic.ui.theme.*
 
@@ -42,7 +41,7 @@ fun ChatListScreen(
         SupabaseNetwork.client.auth.currentUserOrNull()?.id ?: ""
     }
 
-    if(currentUserId.isEmpty()){
+    if (currentUserId.isEmpty()) {
         Text("Error: User not logged in")
         return
     }
@@ -63,11 +62,21 @@ fun ChatListScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconicLogo()
                         Spacer(Modifier.width(8.dp))
-                        TagChip("3 New", containerColor = WarningAmber.copy(alpha = 0.15f), contentColor = WarningAmber, fontSize = 10)
+                        val totalUnread = viewModel.allChats.sumOf { it.unreadCount }
+                        if (totalUnread > 0) {
+                            TagChip(
+                                "$totalUnread New",
+                                containerColor = WarningAmber.copy(alpha = 0.15f),
+                                contentColor = WarningAmber,
+                                fontSize = 10
+                            )
+                        }
                     }
                 },
                 actions = {
-                    IconButton(onClick = onOpenNotifications) { Icon(Icons.Default.Notifications, null, tint = MaterialTheme.colorScheme.onBackground) }
+                    IconButton(onClick = onOpenNotifications) {
+                        Icon(Icons.Default.Notifications, null, tint = MaterialTheme.colorScheme.onBackground)
+                    }
                 }
             )
         }
@@ -94,7 +103,13 @@ fun ChatListScreen(
                     OutlinedTextField(
                         value = viewModel.searchQuery,
                         onValueChange = { viewModel.updateSearchQuery(it) },
-                        placeholder = { Text("Cari nama mahasiswa atau topik hangout...", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) },
+                        placeholder = {
+                            Text(
+                                "Cari nama mahasiswa atau topik hangout...",
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        },
                         leadingIcon = { Icon(Icons.Default.Search, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
                         shape = RoundedCornerShape(24.dp),
                         singleLine = true,
@@ -108,8 +123,16 @@ fun ChatListScreen(
 
                 if (viewModel.errorMessage != null) {
                     item {
-                        Card(colors = CardDefaults.cardColors(containerColor = Color.Red), modifier = Modifier.fillMaxWidth()) {
-                            Text(text = viewModel.errorMessage!!, color = Color.White, fontSize = 12.sp, modifier = Modifier.padding(12.dp))
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.error),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = viewModel.errorMessage!!,
+                                color = MaterialTheme.colorScheme.onError,
+                                fontSize = 12.sp,
+                                modifier = Modifier.padding(12.dp)
+                            )
                         }
                     }
                 }
@@ -152,7 +175,7 @@ fun ChatListScreen(
                     item {
                         Text("Search Results", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
                     }
-                    items(viewModel.friendResults) { user ->
+                    items(viewModel.friendResults, key = { it.id }) { user ->
                         ActiveChatItem(
                             name = user.name.ifBlank { "Unknown User" },
                             time = "",
@@ -169,17 +192,28 @@ fun ChatListScreen(
                 } else {
                     if (viewModel.activeChats.isEmpty()) {
                         item {
-                            Text("Belum ada obrolan di kategori ini.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+                            Text(
+                                "Belum ada obrolan di kategori ini.",
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(top = 8.dp)
+                            )
                         }
                     } else {
-                        items(viewModel.activeChats) { c ->
+                        items(viewModel.activeChats, key = { it.roomId }) { c ->
+                            val displayTime = if (c.lastMessageAt.contains("T")) {
+                                c.lastMessageAt.substringAfter("T").take(5)
+                            } else {
+                                ""
+                            }
                             ActiveChatItem(
                                 name = c.targetName,
-                                time = "Baru saja",
+                                time = displayTime,
                                 badge = c.targetName.take(3).uppercase(),
                                 tag = if (c.status == "pending") "⏳ Menunggu Persetujuan" else "",
                                 message = c.lastMessage,
-                                photoUrl = c.photoUrl, // <-- FOTO PROFIL
+                                unreadCount = c.unreadCount,
+                                photoUrl = c.photoUrl,
                                 onClick = { onChatClick(c.targetName, c.roomId) }
                             )
                         }
@@ -194,7 +228,6 @@ fun ChatListScreen(
     }
 }
 
-// FUNGSI ACTIVE CHAT ITEM BARU (MENDUKUNG FOTO)
 @Composable
 fun ActiveChatItem(
     name: String,
@@ -202,6 +235,7 @@ fun ActiveChatItem(
     badge: String,
     tag: String,
     message: String,
+    unreadCount: Int = 0,
     photoUrl: String? = null,
     onClick: () -> Unit
 ) {
@@ -209,13 +243,15 @@ fun ActiveChatItem(
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(1.dp),
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).clickable(onClick = onClick)
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp)
+            .clickable(onClick = onClick)
     ) {
         Row(
             Modifier.padding(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // LOGIKA FOTO PROFIL
             if (photoUrl != null) {
                 AsyncImage(
                     model = photoUrl,
@@ -236,20 +272,64 @@ fun ActiveChatItem(
 
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(name, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
+                    Text(
+                        name,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
                     if (badge.isNotBlank()) {
                         Spacer(Modifier.width(6.dp))
-                        TagChip(badge, containerColor = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer, fontSize = 8)
+                        TagChip(
+                            badge,
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            fontSize = 8
+                        )
                     }
                 }
-                Text(message, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                Text(
+                    message,
+                    fontSize = 11.sp,
+                    fontWeight = if (unreadCount > 0) FontWeight.SemiBold else FontWeight.Normal,
+                    color = if (unreadCount > 0) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1
+                )
                 if (tag.isNotBlank()) {
                     Text(tag, fontSize = 9.sp, color = WarningAmber, fontWeight = FontWeight.Bold)
                 }
             }
 
-            Column(horizontalAlignment = Alignment.End) {
-                Text(time, fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.width(8.dp))
+
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                if (time.isNotBlank()) {
+                    Text(
+                        time,
+                        fontSize = 10.sp,
+                        fontWeight = if (unreadCount > 0) FontWeight.Bold else FontWeight.Normal,
+                        color = if (unreadCount > 0) PurplePrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (unreadCount > 0) {
+                    Box(
+                        modifier = Modifier
+                            .size(22.dp)
+                            .clip(CircleShape)
+                            .background(PurplePrimary),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = if (unreadCount > 99) "99+" else unreadCount.toString(),
+                            color = Color.White,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
             }
         }
     }

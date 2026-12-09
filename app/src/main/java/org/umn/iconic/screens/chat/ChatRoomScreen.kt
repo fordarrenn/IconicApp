@@ -100,7 +100,7 @@ fun ChatRoomScreen(
                                 Spacer(Modifier.width(6.dp))
                                 StatusDot(SuccessGreen, 8)
                             }
-                            Text("🟢 Online • Kantin C", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            // Text("🟢 Online • Kantin C", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 },

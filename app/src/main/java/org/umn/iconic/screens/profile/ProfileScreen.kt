@@ -265,34 +265,34 @@ fun ProfileScreen(
                     Spacer(Modifier.height(16.dp))
 
                     if (viewModel.isOwnProfile) {
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    imageVector = if (isDarkModeEnabled) Icons.Default.DarkMode else Icons.Default.LightMode,
-                                    contentDescription = "Theme",
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                Text(
-                                    "Dark Mode",
-                                    fontSize = 14.sp,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                            }
-                            Switch(
-                                checked = isDarkModeEnabled,
-                                onCheckedChange = { onDarkModeChanged(it) },
-                                colors = SwitchDefaults.colors(
-                                    checkedThumbColor = MaterialTheme.colorScheme.primary,
-                                    checkedTrackColor = MaterialTheme.colorScheme.primaryContainer
-                                )
-                            )
-                        }
+//                        Row(
+//                            Modifier.fillMaxWidth(),
+//                            verticalAlignment = Alignment.CenterVertically,
+//                            horizontalArrangement = Arrangement.SpaceBetween
+//                        ) {
+//                            Row(verticalAlignment = Alignment.CenterVertically) {
+//                                Icon(
+//                                    imageVector = if (isDarkModeEnabled) Icons.Default.DarkMode else Icons.Default.LightMode,
+//                                    contentDescription = "Theme",
+//                                    tint = MaterialTheme.colorScheme.primary,
+//                                    modifier = Modifier.size(20.dp)
+//                                )
+//                                Spacer(Modifier.width(8.dp))
+//                                Text(
+//                                    "Dark Mode",
+//                                    fontSize = 14.sp,
+//                                    color = MaterialTheme.colorScheme.onSurface
+//                                )
+//                            }
+//                            Switch(
+//                                checked = isDarkModeEnabled,
+//                                onCheckedChange = { onDarkModeChanged(it) },
+//                                colors = SwitchDefaults.colors(
+//                                    checkedThumbColor = MaterialTheme.colorScheme.primary,
+//                                    checkedTrackColor = MaterialTheme.colorScheme.primaryContainer
+//                                )
+//                            )
+//                        }
 
                         Spacer(Modifier.height(12.dp))
 

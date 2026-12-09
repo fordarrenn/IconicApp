@@ -1,7 +1,5 @@
 package org.umn.iconic.screens.notifications
 
-// super all in one notif push
-
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -10,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import io.github.jan.supabase.gotrue.auth
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Order
+import io.github.jan.supabase.postgrest.query.filter.FilterOperator
 import io.github.jan.supabase.realtime.PostgresAction
 import io.github.jan.supabase.realtime.RealtimeChannel
 import io.github.jan.supabase.realtime.channel
@@ -46,7 +45,7 @@ class NotificationViewModel : ViewModel() {
     fun loadNotifications() {
         val userId = currentUserId ?: run {
             notifications = emptyList()
-            errorMessage = "Please login to check notification!"
+            errorMessage = "Please log in to view notifications."
             return
         }
         viewModelScope.launch {
@@ -62,8 +61,8 @@ class NotificationViewModel : ViewModel() {
                 }
                 notifications = result.decodeList<AppNotification>()
                 errorMessage = null
-            } catch (e: Exception) {
-                errorMessage = e.localizedMessage ?: "Failed to load notifications!"
+            } catch (_: Exception) {
+                errorMessage = "Failed to load notifications. Please try again."
             } finally {
                 isLoading = false
             }
@@ -77,12 +76,14 @@ class NotificationViewModel : ViewModel() {
                 supabase.postgrest["notifications"].update(
                     { set("is_read", true) }
                 ) {
-                    filter { eq("id", notification.id); eq("recipient_id", currentUserId ?: "") }
+                    filter {
+                        eq("id", notification.id)
+                        eq("recipient_id", currentUserId ?: "")
+                    }
                 }
-                // Open notif
                 notifications = notifications.filterNot { it.id == notification.id }
-            } catch (e: Exception) {
-                errorMessage = e.localizedMessage ?: "Failed to update notifications!"
+            } catch (_: Exception) {
+                errorMessage = "Failed to update notification."
             }
         }
     }
@@ -93,11 +94,14 @@ class NotificationViewModel : ViewModel() {
                 supabase.postgrest["notifications"].update(
                     { set("is_deleted", true) }
                 ) {
-                    filter { eq("id", notification.id); eq("recipient_id", currentUserId ?: "") }
+                    filter {
+                        eq("id", notification.id)
+                        eq("recipient_id", currentUserId ?: "")
+                    }
                 }
                 notifications = notifications.filterNot { it.id == notification.id }
-            } catch (e: Exception) {
-                errorMessage = e.localizedMessage ?: "Failed to delete notification!"
+            } catch (_: Exception) {
+                errorMessage = "Failed to delete notification."
             }
         }
     }
@@ -108,7 +112,7 @@ class NotificationViewModel : ViewModel() {
         realtimeChannel = channel
         val changes = channel.postgresChangeFlow<PostgresAction.Insert>(schema = "public") {
             table = "notifications"
-            filter("recipient_id", io.github.jan.supabase.postgrest.query.filter.FilterOperator.EQ, userId)
+            filter("recipient_id", FilterOperator.EQ, userId)
         }
         viewModelScope.launch {
             changes.collect { action ->
@@ -119,8 +123,11 @@ class NotificationViewModel : ViewModel() {
             }
         }
         viewModelScope.launch {
-            try { channel.subscribe(blockUntilSubscribed = true) }
-            catch (e: Exception) { errorMessage = "Not Connected Realtime!" }
+            try {
+                channel.subscribe(blockUntilSubscribed = true)
+            } catch (_: Exception) {
+                errorMessage = "Realtime connection unavailable."
+            }
         }
     }
 
