@@ -22,6 +22,7 @@ import org.umn.iconic.data.Message
 import org.umn.iconic.data.MockData
 import org.umn.iconic.network.SupabaseNetwork
 import org.umn.iconic.screens.chat.getChatRoomId
+import org.umn.iconic.screens.chat.ChatRoomData
 import java.time.Instant
 import java.util.UUID
 
@@ -165,9 +166,32 @@ class MainPageViewModel : ViewModel() {
         val card = selectedIcebreakerCard ?: return
         val currentUserId = SupabaseNetwork.client.auth.currentUserOrNull()?.id ?: return
 
+        if (card.userId.isBlank()) {
+            matchBannerMessage = "Penerima tidak valid."
+            return
+        }
+
         viewModelScope.launch {
             try {
                 val roomId = getChatRoomId(currentUserId, card.userId)
+                val existingRoom = SupabaseNetwork.client.postgrest["chat_rooms"]
+                    .select { filter { eq("id", roomId) } }
+                    .decodeSingleOrNull<ChatRoomData>()
+
+                if (existingRoom == null) {
+                    val (user1, user2) = if (currentUserId < card.userId) {
+                        currentUserId to card.userId
+                    } else {
+                        card.userId to currentUserId
+                    }
+                    val newRoom = mapOf(
+                        "id" to roomId,
+                        "user1_id" to user1,
+                        "user2_id" to user2
+                    )
+                    SupabaseNetwork.client.postgrest["chat_rooms"].insert(newRoom)
+                }
+
                 val newMessage = Message(
                     id = UUID.randomUUID().toString(),
                     chatRoomId = roomId,
@@ -177,14 +201,13 @@ class MainPageViewModel : ViewModel() {
                     status = "pending"
                 )
 
-                // Kirim pesan ke database
                 SupabaseNetwork.client.postgrest["messages"].insert(newMessage)
 
-                // Pindah ke halaman chat
                 showIcebreakerSheet = false
                 navigateToChat = Pair(card.name, roomId)
             } catch (e: Exception) {
-                matchBannerMessage = "Gagal: ${e.message}"
+                e.printStackTrace()
+                matchBannerMessage = "Failed to send Ice Breaker! Try again!"
             }
         }
     }
