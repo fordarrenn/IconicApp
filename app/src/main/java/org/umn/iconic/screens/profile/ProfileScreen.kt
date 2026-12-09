@@ -30,15 +30,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
+import androidx.core.graphics.toColorInt
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import com.yalantis.ucrop.UCrop
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.umn.iconic.components.TagChip
-import org.umn.iconic.ui.theme.*
 import java.io.File
-import androidx.core.graphics.toColorInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -73,11 +72,10 @@ fun ProfileScreen(
             if (croppedUri != null) {
                 viewModel.uploadPhoto(croppedUri)
             } else {
-                Toast.makeText(context, "Gagal mengambil gambar hasil crop", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, "Failed to crop!", Toast.LENGTH_SHORT).show()
             }
         } else if (result.resultCode == UCrop.RESULT_ERROR) {
-            val error = UCrop.getError(result.data!!)
-            Toast.makeText(context, "Crop Error: ${error?.message}", Toast.LENGTH_LONG).show()
+            Toast.makeText(context, "Failed to crop!", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -85,29 +83,33 @@ fun ProfileScreen(
         contract = ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
         uri?.let {
-            val tempFile = File(context.cacheDir, "cropped_${System.currentTimeMillis()}.jpg")
-            val destinationUri = FileProvider.getUriForFile(
-                context,
-                "${context.packageName}.fileprovider",
-                tempFile
-            )
+            try {
+                val tempFile = File(context.cacheDir, "cropped_${System.currentTimeMillis()}.jpg")
+                val destinationUri = FileProvider.getUriForFile(
+                    context,
+                    "${context.packageName}.fileprovider",
+                    tempFile
+                )
 
-            val cropIntent = UCrop.of(it, destinationUri)
-                .withAspectRatio(1f, 1f)
-                .withMaxResultSize(500, 500)
-                .withOptions(UCrop.Options().apply {
-                    setToolbarTitle("Atur Foto Profil")
-                    setToolbarColor("#7C3AED".toColorInt())
-                    setHideBottomControls(false)
-                    setCircleDimmedLayer(true)
-                })
-                .getIntent(context)
+                val cropIntent = UCrop.of(it, destinationUri)
+                    .withAspectRatio(1f, 1f)
+                    .withMaxResultSize(500, 500)
+                    .withOptions(UCrop.Options().apply {
+                        setToolbarTitle("Adjust Profile Picture")
+                        setToolbarColor("#7C3AED".toColorInt())
+                        setHideBottomControls(false)
+                        setCircleDimmedLayer(true)
+                    })
+                    .getIntent(context)
 
-            cropIntent.setClass(context, CustomUCropActivity::class.java)
-            cropIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            cropIntent.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                cropIntent.setClass(context, CustomUCropActivity::class.java)
+                cropIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                cropIntent.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
 
-            cropLauncher.launch(cropIntent)
+                cropLauncher.launch(cropIntent)
+            } catch (_: Exception) {
+                Toast.makeText(context, "Failed to open photo editor", Toast.LENGTH_SHORT).show()
+            }
         }
     }
 
@@ -121,12 +123,32 @@ fun ProfileScreen(
                 isRefreshing = false
             }
         },
-        modifier = Modifier.fillMaxSize()
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
     ) {
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            if (viewModel.errorMessage != null) {
+                Card(
+                    shape = RoundedCornerShape(12.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = viewModel.errorMessage!!,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        fontSize = 12.sp,
+                        modifier = Modifier.padding(12.dp)
+                    )
+                }
+            }
+
             Card(
                 shape = RoundedCornerShape(16.dp),
                 elevation = CardDefaults.cardElevation(1.dp),
@@ -136,20 +158,27 @@ fun ProfileScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(contentAlignment = Alignment.BottomEnd) {
                             if (viewModel.isUploadingPhoto) {
-                                CircularProgressIndicator(modifier = Modifier.size(56.dp).padding(4.dp))
+                                CircularProgressIndicator(
+                                    modifier = Modifier
+                                        .size(56.dp)
+                                        .padding(4.dp)
+                                )
                             } else {
                                 AsyncImage(
-                                    model = profile?.photoUrl?.takeIf { it.isNotBlank() } ?: "https://via.placeholder.com/150",
+                                    model = profile?.photoUrl?.takeIf { it.isNotBlank() },
                                     contentDescription = "Profile Picture",
                                     contentScale = ContentScale.Crop,
                                     placeholder = painterResource(id = android.R.drawable.ic_menu_camera),
-                                    error = painterResource(id = android.R.drawable.ic_menu_report_image),
+                                    error = painterResource(id = android.R.drawable.ic_menu_camera),
                                     modifier = Modifier
                                         .size(56.dp)
                                         .clip(CircleShape)
                                         .then(
-                                            if (viewModel.isOwnProfile) Modifier.clickable { pickImageLauncher.launch("image/*") }
-                                            else Modifier
+                                            if (viewModel.isOwnProfile) {
+                                                Modifier.clickable { pickImageLauncher.launch("image/*") }
+                                            } else {
+                                                Modifier
+                                            }
                                         )
                                 )
                             }
@@ -168,28 +197,55 @@ fun ProfileScreen(
                         Spacer(Modifier.width(12.dp))
 
                         Column(Modifier.weight(1f)) {
+                            val baseName = profile?.name?.takeIf { it.isNotBlank() }
+                                ?: if (viewModel.isLoading) "Loading profile..." else "User"
                             val displayName = if (profile?.age != null) {
-                                "${profile.name}, ${profile.age}"
+                                "$baseName, ${profile.age}"
                             } else {
-                                profile?.name ?: "Loading..."
+                                baseName
                             }
 
-                            Text(displayName, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface)
+                            Text(
+                                displayName,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 16.sp,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
                             if (profile != null) {
                                 if (!profile.studentId.isNullOrBlank()) {
-                                    Text("NIM: ${profile.studentId}", fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
+                                    Text(
+                                        "NIM: ${profile.studentId}",
+                                        fontSize = 11.sp,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
                                 }
-                                Text(profile.major.ifBlank { "Jurusan" }, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text(profile.email.ifBlank { "Email" }, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(
+                                    profile.major.ifBlank { "Jurusan" },
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    profile.email.ifBlank { "Email" },
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                                 if (!profile.phone.isNullOrBlank()) {
-                                    Text("Tel: ${profile.phone}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(
+                                        "Tel: ${profile.phone}",
+                                        fontSize = 11.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
                                 }
                             }
                         }
 
                         if (viewModel.isOwnProfile) {
                             IconButton(onClick = onOpenSettings) {
-                                Icon(Icons.Default.Settings, contentDescription = "Settings", tint = MaterialTheme.colorScheme.onSurface)
+                                Icon(
+                                    Icons.Default.Settings,
+                                    contentDescription = "Settings",
+                                    tint = MaterialTheme.colorScheme.onSurface
+                                )
                             }
                         }
                     }
@@ -284,10 +340,10 @@ fun ProfileScreen(
                 )
             }
 
-            MenuRow(Icons.Default.Badge,        "Student Verification Status")
-            MenuRow(Icons.Default.Security,     "Privacy & Safety Center")
-            MenuRow(Icons.Default.Block,        "Blocked Users")
-            MenuRow(Icons.Default.HelpOutline,  "Help & Support")
+            MenuRow(Icons.Default.Badge, "Student Verification Status")
+            MenuRow(Icons.Default.Security, "Privacy & Safety Center")
+            MenuRow(Icons.Default.Block, "Blocked Users")
+            MenuRow(Icons.Default.HelpOutline, "Help & Support")
 
             Spacer(Modifier.height(24.dp))
         }
@@ -399,10 +455,17 @@ private fun StatCard(value: String, label: String, modifier: Modifier = Modifier
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Column(
-            Modifier.fillMaxWidth().padding(14.dp),
+            Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(value, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = MaterialTheme.colorScheme.primary)
+            Text(
+                value,
+                fontWeight = FontWeight.Bold,
+                fontSize = 20.sp,
+                color = MaterialTheme.colorScheme.primary
+            )
             Text(label, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -417,12 +480,19 @@ private fun MenuRow(icon: ImageVector, label: String) {
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(14.dp),
+            Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(12.dp))
-            Text(label, fontSize = 13.sp, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface)
+            Text(
+                label,
+                fontSize = 13.sp,
+                modifier = Modifier.weight(1f),
+                color = MaterialTheme.colorScheme.onSurface
+            )
             Icon(Icons.Default.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }

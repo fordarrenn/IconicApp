@@ -7,8 +7,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.navigation.NavHostController
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -36,6 +36,7 @@ fun MainScreenWithBottomBar(
     )
 
     Scaffold(
+        contentWindowInsets = ScaffoldDefaults.contentWindowInsets,
         bottomBar = {
             NavigationBar {
                 val navBackStackEntry by tabNavController.currentBackStackEntryAsState()
@@ -62,7 +63,11 @@ fun MainScreenWithBottomBar(
             }
         }
     ) { innerPadding ->
-        Box(Modifier.padding(innerPadding).fillMaxSize()) {
+        Box(
+            Modifier
+                .padding(innerPadding)
+                .fillMaxSize()
+        ) {
             NavHost(
                 navController = tabNavController,
                 startDestination = AppScreen.MainPages.route

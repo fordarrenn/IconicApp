@@ -28,7 +28,6 @@ import org.umn.iconic.network.SupabaseNetwork
 import java.time.Instant
 import java.util.UUID
 
-// MODEL BARU UNTUK CHAT ROOMS
 @Serializable
 data class ChatRoomData(
     val id: String,
@@ -38,7 +37,6 @@ data class ChatRoomData(
     @SerialName("last_read_by_user2") val lastReadByUser2: String? = null
 )
 
-// MODEL BARU UNTUK PROFIL LAWAN CHAT
 @Serializable
 data class OtherUserProfile(
     val id: String,
@@ -66,6 +64,9 @@ class ChatRoomViewModel(
     var otherUserProfile by mutableStateOf<OtherUserProfile?>(null)
         private set
 
+    var roomErrorMessage by mutableStateOf<String?>(null)
+        private set
+
     init {
         fetchInitialMessages()
         listenForIncomingMessages()
@@ -73,7 +74,6 @@ class ChatRoomViewModel(
         fetchChatRoomData()
         fetchOtherUserProfile()
 
-        // TRIK POLLING (JARING PENGAMAN)
         viewModelScope.launch {
             while (true) {
                 kotlinx.coroutines.delay(2000)
@@ -90,25 +90,40 @@ class ChatRoomViewModel(
                         currentStatus = msgs.lastOrNull()?.status ?: "pending"
                     }
                     fetchChatRoomData()
-                } catch (e: Exception) { }
+                } catch (_: Exception) { }
             }
         }
     }
 
+    private fun resolveOtherUserId(roomData: ChatRoomData?, currentUserId: String): String? {
+        if (roomData != null) {
+            return when (currentUserId) {
+                roomData.user1Id -> roomData.user2Id
+                roomData.user2Id -> roomData.user1Id
+                else -> null
+            }
+        }
+        val fallback = chatRoomId.replace(currentUserId, "").removePrefix("_").removeSuffix("_").trim()
+        return fallback.takeIf { it.isNotBlank() }
+    }
+
     private fun fetchOtherUserProfile() {
         val currentUserId = supabase.auth.currentUserOrNull()?.id ?: return
-        val otherUserId = chatRoomId.replace(currentUserId, "").replace("_", "").trim()
-
-        if (otherUserId.isBlank()) return
 
         viewModelScope.launch {
             try {
+                val roomData = supabase.postgrest["chat_rooms"]
+                    .select { filter { eq("id", chatRoomId) } }
+                    .decodeSingleOrNull<ChatRoomData>()
+
+                val otherUserId = resolveOtherUserId(roomData, currentUserId) ?: return@launch
+
                 val profile = supabase.postgrest["profiles"]
                     .select { filter { eq("id", otherUserId) } }
                     .decodeSingleOrNull<OtherUserProfile>()
                 otherUserProfile = profile
             } catch (e: Exception) {
-                Log.e("PROFILE_FETCH", "Gagal ambil profil", e)
+                Log.e("PROFILE_FETCH", "Failed to fetch profile", e)
             }
         }
     }
@@ -127,9 +142,17 @@ class ChatRoomViewModel(
                     } else {
                         roomData.lastReadByUser1
                     }
+                    if (otherUserProfile == null && currentUserId != null) {
+                        val otherUserId = resolveOtherUserId(roomData, currentUserId)
+                        if (otherUserId != null) {
+                            otherUserProfile = supabase.postgrest["profiles"]
+                                .select { filter { eq("id", otherUserId) } }
+                                .decodeSingleOrNull<OtherUserProfile>()
+                        }
+                    }
                 }
             } catch (e: Exception) {
-                Log.e("READ_MARK", "Gagal ambil data room", e)
+                Log.e("READ_MARK", "Failed to fetch from Room", e)
             }
         }
     }
@@ -145,8 +168,8 @@ class ChatRoomViewModel(
 
                 if (existingRoom == null) {
                     val parts = chatRoomId.split("_")
-                    val user1 = parts.getOrNull(0) ?: ""
-                    val user2 = parts.getOrNull(1) ?: ""
+                    val user1 = parts.getOrNull(0)?.takeIf { it.isNotBlank() } ?: return@launch
+                    val user2 = parts.getOrNull(1)?.takeIf { it.isNotBlank() } ?: return@launch
 
                     val newRoom = mapOf(
                         "id" to chatRoomId,
@@ -167,7 +190,7 @@ class ChatRoomViewModel(
                     }
                 }
             } catch (e: Exception) {
-                Log.e("READ_MARK", "Gagal mark as read", e)
+                Log.e("READ_MARK", "Failed to mark as read", e)
             }
         }
     }
@@ -175,6 +198,7 @@ class ChatRoomViewModel(
     private fun fetchInitialMessages() {
         viewModelScope.launch {
             try {
+                roomErrorMessage = null
                 val result = supabase.postgrest["messages"]
                     .select {
                         filter { eq("chat_room_id", chatRoomId) }
@@ -184,7 +208,8 @@ class ChatRoomViewModel(
                 _messages.value = msgs
                 currentStatus = msgs.lastOrNull()?.status ?: "pending"
             } catch (e: Exception) {
-                Log.e("REALTIME_DEBUG", "Gagal ambil pesan awal", e)
+                Log.e("REALTIME_DEBUG", "Failed to fetch", e)
+                roomErrorMessage = "Failed to load message, try again!"
             }
         }
     }
@@ -217,6 +242,7 @@ class ChatRoomViewModel(
 
         viewModelScope.launch {
             try {
+                roomErrorMessage = null
                 val newMessage = Message(
                     id = UUID.randomUUID().toString(),
                     chatRoomId = chatRoomId,
@@ -227,7 +253,8 @@ class ChatRoomViewModel(
                 )
                 supabase.postgrest["messages"].insert(newMessage)
             } catch (e: Exception) {
-                Log.e("REALTIME_DEBUG", "Gagal kirim pesan", e)
+                Log.e("REALTIME_DEBUG", "Failed to send message!", e)
+                roomErrorMessage = "Failed to send message, please try again later!"
             }
         }
     }
@@ -235,6 +262,7 @@ class ChatRoomViewModel(
     fun acceptChat() {
         viewModelScope.launch {
             try {
+                roomErrorMessage = null
                 supabase.postgrest["messages"].update(
                     { set("status", "accepted") }
                 ) {
@@ -243,6 +271,7 @@ class ChatRoomViewModel(
                 currentStatus = "accepted"
             } catch (e: Exception) {
                 e.printStackTrace()
+                roomErrorMessage = "Failed to accept chat, try again later!"
             }
         }
     }

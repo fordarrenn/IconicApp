@@ -12,8 +12,10 @@ import androidx.lifecycle.viewModelScope
 import io.github.jan.supabase.gotrue.auth
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.storage.storage
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.umn.iconic.data.Message
 import org.umn.iconic.data.UserProfile
 import org.umn.iconic.data.db.AppDatabase
@@ -48,6 +50,9 @@ class ProfileViewModel(
     var isLoading by mutableStateOf(false)
         private set
 
+    var errorMessage by mutableStateOf<String?>(null)
+        private set
+
     var showEditDialog by mutableStateOf(false)
 
     init {
@@ -57,18 +62,31 @@ class ProfileViewModel(
 
     fun loadProfile() {
         val userId = effectiveUserId
-        if (userId.isBlank()) return
+        if (userId.isBlank()) {
+            isLoading = false
+            if (userProfile == null) {
+                userProfile = UserProfile(
+                    id = "",
+                    name = "User",
+                    email = "-",
+                    major = "-"
+                )
+            }
+            errorMessage = "Session is over, please login!"
+            return
+        }
 
         viewModelScope.launch {
             isLoading = true
+            errorMessage = null
             try {
-                // 1. Load cached profile from Room database
-                val cached = db.userProfileDao().getProfile(userId).firstOrNull()
+                val cached = withContext(Dispatchers.IO) {
+                    db.userProfileDao().getProfile(userId).firstOrNull()
+                }
                 if (cached != null) {
                     userProfile = cached
                 }
 
-                // 2. Fetch fresh profile from Supabase
                 val remoteProfile = SupabaseNetwork.client
                     .postgrest["profiles"]
                     .select {
@@ -78,20 +96,32 @@ class ProfileViewModel(
 
                 if (remoteProfile != null) {
                     userProfile = remoteProfile
-                    // Save to Room DB
-                    db.userProfileDao().saveProfile(remoteProfile)
+                    withContext(Dispatchers.IO) {
+                        db.userProfileDao().saveProfile(remoteProfile)
+                    }
                 } else if (userProfile == null) {
                     val fallback = UserProfile(
                         id = userId,
-                        name = "Student User",
+                        name = "User",
                         email = "-",
                         major = "-"
                     )
                     userProfile = fallback
-                    db.userProfileDao().saveProfile(fallback)
+                    withContext(Dispatchers.IO) {
+                        db.userProfileDao().saveProfile(fallback)
+                    }
                 }
             } catch (e: Exception) {
-                Log.e("SUPABASE_ERROR", "Failed to load profile", e)
+                Log.e("SUPABASE_ERROR", "Failed to load profile!", e)
+                if (userProfile == null) {
+                    userProfile = UserProfile(
+                        id = userId,
+                        name = "User",
+                        email = "-",
+                        major = "-"
+                    )
+                }
+                errorMessage = "Failed to load, please try again!"
             } finally {
                 isLoading = false
             }
@@ -110,7 +140,7 @@ class ProfileViewModel(
                 val allMessages = result.decodeList<Message>()
                 totalChats = allMessages.map { it.chatRoomId }.distinct().size
             } catch (e: Exception) {
-                Log.e("PROFILE_STATS", "Failed to load chat stats", e)
+                Log.e("PROFILE_STATS", "Failed to load stats!", e)
             }
         }
     }
@@ -124,10 +154,12 @@ class ProfileViewModel(
         age: Int?
     ) {
         val current = userProfile ?: return
+        val cleanName = name.trim().ifBlank { current.name.ifBlank { "User" } }
         val updated = current.copy(
-            name = name.trim(),
-            studentId = studentId?.trim(),
-            phone = phone?.trim(),
+            id = current.id.ifBlank { effectiveUserId },
+            name = cleanName,
+            studentId = studentId?.trim()?.ifBlank { null },
+            phone = phone?.trim()?.ifBlank { null },
             email = email.trim(),
             major = major.trim(),
             age = age
@@ -135,20 +167,30 @@ class ProfileViewModel(
 
         viewModelScope.launch {
             try {
-                // Save to Supabase
+                errorMessage = null
                 SupabaseNetwork.client
                     .postgrest["profiles"]
                     .upsert(updated)
 
-                // Save to Room DB
-                db.userProfileDao().saveProfile(updated)
+                withContext(Dispatchers.IO) {
+                    db.userProfileDao().saveProfile(updated)
+                }
 
                 userProfile = updated
                 showEditDialog = false
-                Toast.makeText(appContext, "Profile updated!", Toast.LENGTH_SHORT).show()
+                Toast.makeText(
+                    appContext,
+                    "Profile has been saved",
+                    Toast.LENGTH_SHORT
+                ).show()
             } catch (e: Exception) {
-                Log.e("PROFILE_EDIT", "Failed to edit profile", e)
-                Toast.makeText(appContext, "Failed to update: ${e.message}", Toast.LENGTH_LONG).show()
+                Log.e("PROFILE_EDIT", "Failed to save profile!", e)
+                errorMessage = "Failed to save profile!"
+                Toast.makeText(
+                    appContext,
+                    "Failed to save profile, try again!",
+                    Toast.LENGTH_SHORT
+                ).show()
             }
         }
     }
@@ -156,7 +198,8 @@ class ProfileViewModel(
     fun uploadPhoto(uri: Uri) {
         val userId = currentUserId
         if (userId.isBlank()) {
-            Toast.makeText(appContext, "You are not logged in", Toast.LENGTH_LONG).show()
+            isUploadingPhoto = false
+            Toast.makeText(appContext, "Session is over, please login!", Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -164,13 +207,14 @@ class ProfileViewModel(
 
         viewModelScope.launch {
             isUploadingPhoto = true
+            errorMessage = null
             try {
-                val bytes = appContext.contentResolver
-                    .openInputStream(uri)
-                    ?.use { it.readBytes() }
+                val bytes = withContext(Dispatchers.IO) {
+                    appContext.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                }
 
-                if (bytes == null) {
-                    Toast.makeText(appContext, "Failed to read image", Toast.LENGTH_SHORT).show()
+                if (bytes == null || bytes.isEmpty()) {
+                    Toast.makeText(appContext, "Image couldn't load!", Toast.LENGTH_SHORT).show()
                     return@launch
                 }
 
@@ -184,30 +228,30 @@ class ProfileViewModel(
                     .from("avatars")
                     .publicUrl(fileName)
 
-                saveProfileToDbAndSupabase(publicUrl)
-                Toast.makeText(appContext, "Photo uploaded successfully!", Toast.LENGTH_SHORT).show()
-            } catch (e: Exception) {
-                Log.e("UPLOAD_DEBUG", "Upload failed", e)
-                Toast.makeText(appContext, "Upload failed: ${e.message}", Toast.LENGTH_LONG).show()
-            } finally {
-                isUploadingPhoto = false
-            }
-        }
-    }
+                val current = userProfile ?: UserProfile(
+                    id = userId,
+                    name = "User",
+                    email = "-",
+                    major = "-"
+                )
+                val updated = current.copy(id = userId, photoUrl = publicUrl)
 
-    private fun saveProfileToDbAndSupabase(photoUrl: String? = userProfile?.photoUrl) {
-        val profile = userProfile?.copy(photoUrl = photoUrl) ?: return
-
-        viewModelScope.launch {
-            try {
                 SupabaseNetwork.client
                     .postgrest["profiles"]
-                    .upsert(profile)
+                    .upsert(updated)
 
-                db.userProfileDao().saveProfile(profile)
-                userProfile = profile
+                withContext(Dispatchers.IO) {
+                    db.userProfileDao().saveProfile(updated)
+                }
+
+                userProfile = updated
+                Toast.makeText(appContext, "Profile picture has been updated!", Toast.LENGTH_SHORT).show()
             } catch (e: Exception) {
-                Log.e("SUPABASE_PROFILE", "Failed to save profile", e)
+                Log.e("UPLOAD_DEBUG", "Failed to upload profile picture!", e)
+                errorMessage = "Failed to upload profile picture!"
+                Toast.makeText(appContext, "Failed to upload profile picture, try again later!", Toast.LENGTH_SHORT).show()
+            } finally {
+                isUploadingPhoto = false
             }
         }
     }
