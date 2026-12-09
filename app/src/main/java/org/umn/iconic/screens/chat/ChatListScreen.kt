@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -48,9 +49,17 @@ fun ChatListScreen(
 
     var isRefreshing by remember { mutableStateOf(false) }
     val coroutineScope = rememberCoroutineScope()
+    val listState = rememberLazyListState()
 
     LaunchedEffect(Unit) {
         viewModel.loadActiveChats()
+    }
+
+    val topRoomKey = viewModel.activeChats.firstOrNull()?.let { "${it.roomId}_${it.lastMessageAt}" }
+    LaunchedEffect(topRoomKey) {
+        if (viewModel.activeChats.isNotEmpty() && viewModel.friendResults.isEmpty()) {
+            listState.animateScrollToItem(0)
+        }
     }
 
     Scaffold(
@@ -94,6 +103,7 @@ fun ChatListScreen(
             modifier = Modifier.padding(padding).fillMaxSize()
         ) {
             LazyColumn(
+                state = listState,
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(horizontal = 16.dp),
@@ -201,14 +211,9 @@ fun ChatListScreen(
                         }
                     } else {
                         items(viewModel.activeChats, key = { it.roomId }) { c ->
-                            val displayTime = if (c.lastMessageAt.contains("T")) {
-                                c.lastMessageAt.substringAfter("T").take(5)
-                            } else {
-                                ""
-                            }
                             ActiveChatItem(
                                 name = c.targetName,
-                                time = displayTime,
+                                time = formatChatTime(c.lastMessageAt),
                                 badge = c.targetName.take(3).uppercase(),
                                 tag = if (c.status == "pending") "⏳ Menunggu Persetujuan" else "",
                                 message = c.lastMessage,

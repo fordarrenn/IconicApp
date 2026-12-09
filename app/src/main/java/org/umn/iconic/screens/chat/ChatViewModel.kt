@@ -25,6 +25,9 @@ import kotlinx.serialization.json.put
 import org.umn.iconic.data.Message
 import org.umn.iconic.network.SupabaseNetwork
 import java.time.Instant
+import java.time.LocalDateTime
+import java.time.OffsetDateTime
+import java.time.ZoneId
 
 @Serializable
 data class ChatRoomListRow(
@@ -126,15 +129,26 @@ class ChatViewModel : ViewModel() {
 
     private fun parseInstantSafe(raw: String?): Instant {
         if (raw.isNullOrBlank()) return Instant.EPOCH
+        val normalized = raw.trim().replace(" ", "T")
         return try {
-            Instant.parse(raw)
+            Instant.parse(normalized)
         } catch (_: Exception) {
-            Instant.EPOCH
+            try {
+                OffsetDateTime.parse(normalized).toInstant()
+            } catch (_: Exception) {
+                try {
+                    LocalDateTime.parse(normalized)
+                        .atZone(ZoneId.systemDefault())
+                        .toInstant()
+                } catch (_: Exception) {
+                    Instant.EPOCH
+                }
+            }
         }
     }
 
     private fun sortAndFilterChats(source: List<ChatPreviewUI>) {
-        val sorted = source.sortedByDescending { parseInstantSafe(it.lastMessageAt) }
+        val sorted = source.sortedByDescending { parseInstantSafe(it.lastMessageAt) }.toList()
         allChats = sorted
 
         val byCategory = when (selectedCategory) {
@@ -143,12 +157,12 @@ class ChatViewModel : ViewModel() {
             else -> sorted
         }
         activeChats = if (searchQuery.isBlank()) {
-            byCategory
+            byCategory.toList()
         } else {
             byCategory.filter {
                 it.targetName.contains(searchQuery.trim(), ignoreCase = true) ||
                         it.lastMessage.contains(searchQuery.trim(), ignoreCase = true)
-            }
+            }.toList()
         }
     }
 
@@ -244,6 +258,7 @@ class ChatViewModel : ViewModel() {
         viewModelScope.launch {
             inserts.collect { action ->
                 val incoming = action.decodeRecord<Message>()
+                val effectiveTimestamp = incoming.createdAt.ifBlank { Instant.now().toString() }
                 val existingIndex = allChats.indexOfFirst { it.roomId == incoming.chatRoomId }
 
                 if (existingIndex >= 0) {
@@ -255,7 +270,7 @@ class ChatViewModel : ViewModel() {
                     }
                     val updatedItem = existing.copy(
                         lastMessage = incoming.content,
-                        lastMessageAt = incoming.createdAt,
+                        lastMessageAt = effectiveTimestamp,
                         unreadCount = nextUnread,
                         status = incoming.status ?: existing.status
                     )

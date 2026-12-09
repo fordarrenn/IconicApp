@@ -32,9 +32,6 @@ import org.umn.iconic.components.AvatarBadge
 import org.umn.iconic.components.StatusDot
 import org.umn.iconic.components.TagChip
 import org.umn.iconic.ui.theme.*
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -100,7 +97,7 @@ fun ChatRoomScreen(
                                 Spacer(Modifier.width(6.dp))
                                 StatusDot(SuccessGreen, 8)
                             }
-                            // Text("🟢 Online • Kantin C", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("🟢 Online • Kantin C", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 },
@@ -237,7 +234,7 @@ fun ChatRoomScreen(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text(
-                                            text = msg.createdAt.substringAfter("T").take(5),
+                                            text = formatChatTime(msg.createdAt),
                                             fontSize = 9.sp,
                                             color = Color.White.copy(alpha = 0.75f)
                                         )
@@ -275,7 +272,7 @@ fun ChatRoomScreen(
                                     Text(text = msg.content, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
                                     Spacer(Modifier.height(4.dp))
                                     Text(
-                                        text = msg.createdAt.substringAfter("T").take(5),
+                                        text = formatChatTime(msg.createdAt),
                                         fontSize = 9.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.align(Alignment.End)
@@ -289,26 +286,6 @@ fun ChatRoomScreen(
 
             item { Spacer(Modifier.height(24.dp)) }
         }
-    }
-}
-
-fun formatChatDate(dateString: String): String {
-    return try {
-        val cleanDate = dateString.substringBefore("T")
-        val inputFormat = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
-        val date = inputFormat.parse(cleanDate) ?: return "Moments ago"
-
-        val today = Date()
-        val isToday = inputFormat.format(date) == inputFormat.format(today)
-
-        return if (isToday) {
-            "Today"
-        } else {
-            val outputFormat = SimpleDateFormat("dd MMM yyyy", Locale.getDefault())
-            outputFormat.format(date)
-        }
-    } catch (e: Exception) {
-        "Moments ago"
     }
 }
 
