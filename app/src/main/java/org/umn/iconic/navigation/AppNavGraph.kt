@@ -8,20 +8,22 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import io.github.jan.supabase.gotrue.auth
+import org.umn.iconic.network.SupabaseNetwork
 import org.umn.iconic.screens.authentication.LoginScreen
 import org.umn.iconic.screens.authentication.SignupScreen
 import org.umn.iconic.screens.chat.ChatRoomScreen
+import org.umn.iconic.screens.chat.getChatRoomId
+import org.umn.iconic.screens.notifications.NotificationScreen
+import org.umn.iconic.screens.profile.OtherUserProfileScreen
 import org.umn.iconic.screens.settings.SettingsScreen
 import org.umn.iconic.viewmodel.MainViewModel
-import io.github.jan.supabase.gotrue.auth
-import org.umn.iconic.network.SupabaseNetwork
 
 @Composable
 fun AppNavGraph(
     viewModel: MainViewModel = viewModel()
 ) {
     val navController = rememberNavController()
-    // INI DIA: Kita panggil AppNavigator yang dibuat temanmu
     val appNavigator = rememberAppNavigator(navController)
     val loginRouteWithArg = "${AuthScreen.Login.route}?email={email}"
 
@@ -43,7 +45,6 @@ fun AppNavGraph(
             LoginScreen(
                 initialEmail = prefilledEmail,
                 onLoginSuccess = {
-                    // Gunakan fungsi dari AppNavigator
                     appNavigator.navigateToMainAfterAuth()
                 },
                 onNavigateToSignup = {
@@ -67,7 +68,7 @@ fun AppNavGraph(
         composable(AppScreen.MainPages.route) {
             MainScreenWithBottomBar(
                 rootNavController = navController,
-                appNavigator = appNavigator, // Kirim appNavigator ke MainScreenWithBottomBar
+                appNavigator = appNavigator,
                 isGpsBlurEnabled = viewModel.isGpsBlurEnabled,
                 isDarkModeEnabled = viewModel.isDarkModeEnabled,
                 onDarkModeChanged = { viewModel.updateDarkMode(it) }
@@ -87,6 +88,42 @@ fun AppNavGraph(
             )
         }
 
+        composable(SubScreen.Notifications.route) {
+            NotificationScreen(
+                onNotificationClick = { notification ->
+                    if (notification.referenceId != null && notification.type == "chat") {
+                        appNavigator.navigateTo("chat_room/Chat/${notification.referenceId}")
+                    }
+                },
+                onBack = { appNavigator.back() }
+            )
+        }
+
+        composable(
+            route = SubScreen.UserProfile.route,
+            arguments = listOf(
+                navArgument("userId") { type = NavType.StringType }
+            )
+        ) { backStackEntry ->
+            val userId = backStackEntry.arguments?.getString("userId").orEmpty()
+            val currentUserId = SupabaseNetwork.client.auth.currentUserOrNull()?.id ?: ""
+
+            OtherUserProfileScreen(
+                targetUserId = userId,
+                onBack = { appNavigator.back() },
+                onOpenChat = { targetName, roomId ->
+                    val resolvedRoomId = if (roomId.isNotBlank()) {
+                        roomId
+                    } else if (currentUserId.isNotBlank() && userId.isNotBlank()) {
+                        getChatRoomId(currentUserId, userId)
+                    } else {
+                        userId
+                    }
+                    appNavigator.navigateTo("chat_room/$targetName/$resolvedRoomId")
+                }
+            )
+        }
+
         composable(
             route = "chat_room/{userName}/{chatRoomId}",
             arguments = listOf(
@@ -102,7 +139,10 @@ fun AppNavGraph(
                 userName = userName,
                 onBackClick = { appNavigator.back() },
                 chatRoomId = chatRoomId,
-                currentUserId = currentUserId
+                currentUserId = currentUserId,
+                onOpenUserProfile = { userId ->
+                    appNavigator.navigateTo(SubScreen.UserProfile.createRoute(userId))
+                }
             )
         }
     }

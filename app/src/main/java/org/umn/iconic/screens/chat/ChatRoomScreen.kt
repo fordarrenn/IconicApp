@@ -23,7 +23,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -33,9 +32,6 @@ import org.umn.iconic.components.AvatarBadge
 import org.umn.iconic.components.StatusDot
 import org.umn.iconic.components.TagChip
 import org.umn.iconic.ui.theme.*
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -43,9 +39,9 @@ fun ChatRoomScreen(
     userName: String,
     onBackClick: () -> Unit,
     chatRoomId: String,
-    currentUserId: String
+    currentUserId: String,
+    onOpenUserProfile: (String) -> Unit = {}
 ) {
-    val density = LocalDensity.current
     val viewModel: ChatRoomViewModel = viewModel(
         factory = ChatRoomViewModelFactory(chatRoomId = chatRoomId)
     )
@@ -55,6 +51,7 @@ fun ChatRoomScreen(
     var messageInput by remember { mutableStateOf("") }
 
     val isIPengirim = messages.firstOrNull()?.senderId == currentUserId
+    val targetProfileId = viewModel.otherUserId?.takeIf { it.isNotBlank() }
 
     LaunchedEffect(messages.size) {
         if (messages.isNotEmpty()) {
@@ -74,7 +71,14 @@ fun ChatRoomScreen(
                     }
                 },
                 title = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = if (targetProfileId != null) {
+                            Modifier.clickable { onOpenUserProfile(targetProfileId) }
+                        } else {
+                            Modifier
+                        }
+                    ) {
                         if (viewModel.otherUserProfile?.photoUrl != null) {
                             AsyncImage(
                                 model = viewModel.otherUserProfile?.photoUrl,
@@ -93,13 +97,19 @@ fun ChatRoomScreen(
                                 Spacer(Modifier.width(6.dp))
                                 StatusDot(SuccessGreen, 8)
                             }
-                            Text("🟢 Online • Kantin C", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            // Text("🟢 Online • Kantin C", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 },
                 actions = {
                     Button(
-                        onClick = {}, shape = RoundedCornerShape(16.dp),
+                        onClick = {
+                            if (targetProfileId != null) {
+                                onOpenUserProfile(targetProfileId)
+                            }
+                        },
+                        enabled = targetProfileId != null,
+                        shape = RoundedCornerShape(16.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = PurplePrimaryLight, contentColor = PurplePrimaryDark),
                         contentPadding = PaddingValues(horizontal = 10.dp), modifier = Modifier.height(32.dp)
                     ) {
@@ -118,9 +128,9 @@ fun ChatRoomScreen(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     if (isIPengirim) {
-                        Text("Menunggu persetujuan dari $userName...", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Waiting approval from $userName...", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     } else {
-                        Text("Chat ini masih berupa Request.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("This chat is still a request", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(Modifier.height(8.dp))
                         Button(
                             onClick = { viewModel.acceptChat() },
@@ -130,7 +140,7 @@ fun ChatRoomScreen(
                         ) {
                             Icon(Icons.Default.CheckCircle, null)
                             Spacer(Modifier.width(8.dp))
-                            Text("Terima Chat", fontWeight = FontWeight.Bold)
+                            Text("Accept Chat", fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -194,7 +204,6 @@ fun ChatRoomScreen(
             itemsIndexed(messages) { index, msg ->
                 val isFromMe = msg.senderId == currentUserId
 
-                // LOGIKA PEMISAH TANGGAL
                 val currentDate = formatChatDate(msg.createdAt)
                 val previousDate = if (index > 0) formatChatDate(messages[index - 1].createdAt) else ""
                 val showDateHeader = currentDate != previousDate
@@ -225,7 +234,7 @@ fun ChatRoomScreen(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text(
-                                            text = msg.createdAt.substringAfter("T").take(5),
+                                            text = formatChatTime(msg.createdAt),
                                             fontSize = 9.sp,
                                             color = Color.White.copy(alpha = 0.75f)
                                         )
@@ -263,7 +272,7 @@ fun ChatRoomScreen(
                                     Text(text = msg.content, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
                                     Spacer(Modifier.height(4.dp))
                                     Text(
-                                        text = msg.createdAt.substringAfter("T").take(5),
+                                        text = formatChatTime(msg.createdAt),
                                         fontSize = 9.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.align(Alignment.End)
@@ -280,29 +289,8 @@ fun ChatRoomScreen(
     }
 }
 
-// FUNGSI UNTUK FORMAT TANGGAL
-fun formatChatDate(dateString: String): String {
-    return try {
-        val cleanDate = dateString.substringBefore("T")
-        val inputFormat = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
-        val date = inputFormat.parse(cleanDate) ?: return "Beberapa Waktu Lalu"
-
-        val today = Date()
-        val isToday = inputFormat.format(date) == inputFormat.format(today)
-
-        return if (isToday) {
-            "HARI INI"
-        } else {
-            val outputFormat = SimpleDateFormat("dd MMM yyyy", Locale.getDefault())
-            outputFormat.format(date)
-        }
-    } catch (e: Exception) {
-        "Beberapa Waktu Lalu"
-    }
-}
-
 fun getChatRoomId(firstUser: String, secondUser: String): String {
-    return if(firstUser < secondUser) {
+    return if (firstUser < secondUser) {
         "${firstUser}_${secondUser}"
     } else {
         "${secondUser}_${firstUser}"

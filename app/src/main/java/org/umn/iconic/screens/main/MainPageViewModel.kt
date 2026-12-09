@@ -10,6 +10,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.jan.supabase.gotrue.auth
 import io.github.jan.supabase.postgrest.postgrest
+import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Order
 import io.github.jan.supabase.storage.storage
 import kotlinx.coroutines.Dispatchers
@@ -21,6 +22,7 @@ import org.umn.iconic.data.FlashCard
 import org.umn.iconic.data.Message
 import org.umn.iconic.data.MockData
 import org.umn.iconic.network.SupabaseNetwork
+import org.umn.iconic.screens.chat.ChatRoomData
 import org.umn.iconic.screens.chat.getChatRoomId
 import java.time.Instant
 import java.util.UUID
@@ -41,6 +43,11 @@ data class ProfileData(
     val major: String? = null
 )
 
+@Serializable
+private data class CurrentUserPhotoRow(
+    @SerialName("photo_url") val photoUrl: String? = null
+)
+
 class MainPageViewModel : ViewModel() {
 
     val availableFilters = MockData.flashFilters
@@ -51,6 +58,9 @@ class MainPageViewModel : ViewModel() {
         private set
 
     var currentCardIndex by mutableIntStateOf(0)
+        private set
+
+    var currentUserPhotoUrl by mutableStateOf<String?>(null)
         private set
 
     var showCreateSheet by mutableStateOf(false)
@@ -68,6 +78,7 @@ class MainPageViewModel : ViewModel() {
         get() = cardsList.getOrNull(currentCardIndex)
 
     init {
+        loadCurrentUserPhoto()
         loadFlashCards()
     }
 
@@ -81,6 +92,22 @@ class MainPageViewModel : ViewModel() {
 
     fun openCreateSheet() { showCreateSheet = true }
     fun closeCreateSheet() { showCreateSheet = false }
+
+    fun loadCurrentUserPhoto() {
+        val userId = SupabaseNetwork.client.auth.currentUserOrNull()?.id ?: return
+        viewModelScope.launch {
+            try {
+                val row = SupabaseNetwork.client.postgrest["profiles"]
+                    .select(columns = Columns.list("photo_url")) {
+                        filter { eq("id", userId) }
+                    }
+                    .decodeSingleOrNull<CurrentUserPhotoRow>()
+                currentUserPhotoUrl = row?.photoUrl?.trim()?.takeIf { it.isNotBlank() && it.startsWith("http") }
+            } catch (_: Exception) {
+                // Keep existing photo if fetch fails
+            }
+        }
+    }
 
     fun createNewFlashMatch(context: Context, title: String, location: String, imageUri: Uri?) {
         if (title.isNotBlank()) {
@@ -114,17 +141,18 @@ class MainPageViewModel : ViewModel() {
                     loadFlashCards()
                 } catch (e: Exception) {
                     e.printStackTrace()
-                    matchBannerMessage = "Gagal posting: ${e.message}"
+                    matchBannerMessage = "Failed to post Flash Match. Please try again."
                 }
             }
         }
     }
 
     fun loadFlashCards() {
+        loadCurrentUserPhoto()
         viewModelScope.launch {
             try {
                 val result = SupabaseNetwork.client.postgrest["flash_cards"].select(
-                    columns = io.github.jan.supabase.postgrest.query.Columns.raw("*, profiles(full_name, major)")
+                    columns = Columns.raw("*, profiles(full_name, major)")
                 ) {
                     order("created_at", Order.DESCENDING)
                 }
@@ -132,7 +160,7 @@ class MainPageViewModel : ViewModel() {
                 val joinedCards = result.decodeList<FlashCardWithProfile>()
 
                 cardsList = joinedCards.map { dbCard ->
-                    val namaAsli = dbCard.profiles?.fullName ?: "Tanpa Nama"
+                    val namaAsli = dbCard.profiles?.fullName ?: "Student"
 
                     FlashCard(
                         userId = dbCard.userId,
@@ -149,7 +177,7 @@ class MainPageViewModel : ViewModel() {
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
-                matchBannerMessage = "Error Load: ${e.message}"
+                matchBannerMessage = "Failed to load Flash Cards. Please try again."
             }
         }
     }
@@ -165,9 +193,32 @@ class MainPageViewModel : ViewModel() {
         val card = selectedIcebreakerCard ?: return
         val currentUserId = SupabaseNetwork.client.auth.currentUserOrNull()?.id ?: return
 
+        if (card.userId.isBlank()) {
+            matchBannerMessage = "Invalid recipient."
+            return
+        }
+
         viewModelScope.launch {
             try {
                 val roomId = getChatRoomId(currentUserId, card.userId)
+                val existingRoom = SupabaseNetwork.client.postgrest["chat_rooms"]
+                    .select { filter { eq("id", roomId) } }
+                    .decodeSingleOrNull<ChatRoomData>()
+
+                if (existingRoom == null) {
+                    val (user1, user2) = if (currentUserId < card.userId) {
+                        currentUserId to card.userId
+                    } else {
+                        card.userId to currentUserId
+                    }
+                    val newRoom = mapOf(
+                        "id" to roomId,
+                        "user1_id" to user1,
+                        "user2_id" to user2
+                    )
+                    SupabaseNetwork.client.postgrest["chat_rooms"].insert(newRoom)
+                }
+
                 val newMessage = Message(
                     id = UUID.randomUUID().toString(),
                     chatRoomId = roomId,
@@ -177,14 +228,13 @@ class MainPageViewModel : ViewModel() {
                     status = "pending"
                 )
 
-                // Kirim pesan ke database
                 SupabaseNetwork.client.postgrest["messages"].insert(newMessage)
 
-                // Pindah ke halaman chat
                 showIcebreakerSheet = false
                 navigateToChat = Pair(card.name, roomId)
             } catch (e: Exception) {
-                matchBannerMessage = "Gagal: ${e.message}"
+                e.printStackTrace()
+                matchBannerMessage = "Failed to send Ice Breaker! Try again!"
             }
         }
     }

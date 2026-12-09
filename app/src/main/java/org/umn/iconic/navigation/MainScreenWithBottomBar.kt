@@ -7,21 +7,21 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.navigation.NavHostController
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import org.umn.iconic.screens.chat.ChatListScreen
 import org.umn.iconic.screens.main.MainPageScreen
 import org.umn.iconic.screens.maps.MapsScreen
-import org.umn.iconic.screens.chat.ChatListScreen
 import org.umn.iconic.screens.profile.ProfileScreen
 
 @Composable
 fun MainScreenWithBottomBar(
     rootNavController: NavHostController,
-    appNavigator: AppNavigator, // <-- TAMBAHKAN INI
+    appNavigator: AppNavigator,
     isGpsBlurEnabled: Boolean,
     isDarkModeEnabled: Boolean,
     onDarkModeChanged: (Boolean) -> Unit
@@ -36,6 +36,7 @@ fun MainScreenWithBottomBar(
     )
 
     Scaffold(
+        contentWindowInsets = ScaffoldDefaults.contentWindowInsets,
         bottomBar = {
             NavigationBar {
                 val navBackStackEntry by tabNavController.currentBackStackEntryAsState()
@@ -62,7 +63,11 @@ fun MainScreenWithBottomBar(
             }
         }
     ) { innerPadding ->
-        Box(Modifier.padding(innerPadding).fillMaxSize()) {
+        Box(
+            Modifier
+                .padding(innerPadding)
+                .fillMaxSize()
+        ) {
             NavHost(
                 navController = tabNavController,
                 startDestination = AppScreen.MainPages.route
@@ -74,8 +79,24 @@ fun MainScreenWithBottomBar(
                     ) {
                         MainPageScreen(
                             onNavigateToChat = { targetName, roomId ->
-                                // GUNAKAN APP NAVIGATOR DI SINI
                                 appNavigator.navigateTo("chat_room/$targetName/$roomId")
+                            },
+                            onOpenNotifications = {
+                                appNavigator.navigateTo(SubScreen.Notifications.route)
+                            },
+                            onOpenOwnProfile = {
+                                tabNavController.navigate(AppScreen.Profile.route) {
+                                    popUpTo(tabNavController.graph.findStartDestination().id) {
+                                        saveState = true
+                                    }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            },
+                            onOpenOtherProfile = {
+                                userId -> appNavigator.navigateTo(
+                                SubScreen.UserProfile.createRoute(userId)
+                                )
                             }
                         )
                     }
@@ -88,7 +109,6 @@ fun MainScreenWithBottomBar(
                         MapsScreen(
                             isGpsBlurEnabled = isGpsBlurEnabled,
                             onOpenChat = { userName, chatRoomId ->
-                                // GUNAKAN APP NAVIGATOR DI SINI
                                 appNavigator.navigateTo("chat_room/$userName/$chatRoomId")
                             },
                             onOpenProfile = {
@@ -104,8 +124,10 @@ fun MainScreenWithBottomBar(
                     ) {
                         ChatListScreen(
                             onChatClick = { targetUser, chatRoomId ->
-                                // GUNAKAN APP NAVIGATOR DI SINI
                                 appNavigator.navigateTo("chat_room/$targetUser/$chatRoomId")
+                            },
+                            onOpenNotifications = {
+                                appNavigator.navigateTo(SubScreen.Notifications.route)
                             }
                         )
                     }

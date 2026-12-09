@@ -1,8 +1,6 @@
 package org.umn.iconic.navigation
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Chat
-import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.ChatBubble
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Home
@@ -43,4 +41,8 @@ sealed class AuthScreen(val route: String) {
 
 sealed class SubScreen(val route: String) {
     object Settings : SubScreen("settings")
+    object Notifications : SubScreen("notifications")
+    object UserProfile : SubScreen("user_profile/{userId}") {
+        fun createRoute(userId: String) = "user_profile/$userId"
+    }
 }
