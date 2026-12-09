@@ -1,11 +1,14 @@
 package org.umn.iconic.data
 
+import androidx.room.Entity
+import androidx.room.PrimaryKey
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
+@Entity(tableName = "app_notifications")
 data class AppNotification(
-    val id: String,
+    @PrimaryKey val id: String,
     @SerialName("recipient_id") val recipientId: String,
     @SerialName("sender_id") val senderId: String? = null,
     val type: String,

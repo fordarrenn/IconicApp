@@ -13,15 +13,15 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import org.umn.iconic.screens.chat.ChatListScreen
 import org.umn.iconic.screens.main.MainPageScreen
 import org.umn.iconic.screens.maps.MapsScreen
-import org.umn.iconic.screens.chat.ChatListScreen
 import org.umn.iconic.screens.profile.ProfileScreen
 
 @Composable
 fun MainScreenWithBottomBar(
     rootNavController: NavHostController,
-    appNavigator: AppNavigator, // <-- TAMBAHKAN INI
+    appNavigator: AppNavigator,
     isGpsBlurEnabled: Boolean,
     isDarkModeEnabled: Boolean,
     onDarkModeChanged: (Boolean) -> Unit
@@ -74,8 +74,13 @@ fun MainScreenWithBottomBar(
                     ) {
                         MainPageScreen(
                             onNavigateToChat = { targetName, roomId ->
-                                // GUNAKAN APP NAVIGATOR DI SINI
                                 appNavigator.navigateTo("chat_room/$targetName/$roomId")
+                            },
+                            onOpenNotifications = {
+                                appNavigator.navigateTo(SubScreen.Notifications.route)
+                            },
+                            onOpenUserProfile = { userId ->
+                                appNavigator.navigateTo(SubScreen.UserProfile.createRoute(userId))
                             }
                         )
                     }
@@ -88,7 +93,6 @@ fun MainScreenWithBottomBar(
                         MapsScreen(
                             isGpsBlurEnabled = isGpsBlurEnabled,
                             onOpenChat = { userName, chatRoomId ->
-                                // GUNAKAN APP NAVIGATOR DI SINI
                                 appNavigator.navigateTo("chat_room/$userName/$chatRoomId")
                             },
                             onOpenProfile = {
@@ -104,8 +108,10 @@ fun MainScreenWithBottomBar(
                     ) {
                         ChatListScreen(
                             onChatClick = { targetUser, chatRoomId ->
-                                // GUNAKAN APP NAVIGATOR DI SINI
                                 appNavigator.navigateTo("chat_room/$targetUser/$chatRoomId")
+                            },
+                            onOpenNotifications = {
+                                appNavigator.navigateTo(SubScreen.Notifications.route)
                             }
                         )
                     }

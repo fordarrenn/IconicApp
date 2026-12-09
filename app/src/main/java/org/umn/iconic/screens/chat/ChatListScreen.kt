@@ -35,6 +35,7 @@ import org.umn.iconic.ui.theme.*
 @Composable
 fun ChatListScreen(
     onChatClick: (targetUser: String, chatRoomId: String) -> Unit,
+    onOpenNotifications: () -> Unit = {},
     viewModel: ChatViewModel = viewModel()
 ) {
     val currentUserId = remember {
@@ -66,12 +67,7 @@ fun ChatListScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = {}) { Icon(Icons.Default.Notifications, null, tint = MaterialTheme.colorScheme.onBackground) }
-                    IconButton(onClick = {}) {
-                        Box(Modifier.size(32.dp).clip(CircleShape).background(PurplePrimary), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.Add, null, tint = Color.White, modifier = Modifier.size(18.dp))
-                        }
-                    }
+                    IconButton(onClick = onOpenNotifications) { Icon(Icons.Default.Notifications, null, tint = MaterialTheme.colorScheme.onBackground) }
                 }
             )
         }
@@ -152,18 +148,18 @@ fun ChatListScreen(
                     SectionHeader("ACTIVE CHAT", "Mark as read", {})
                 }
 
-                if(viewModel.searchedUsers.isNotEmpty()){
+                if (viewModel.friendResults.isNotEmpty()) {
                     item {
                         Text("Search Results", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
                     }
-                    items(viewModel.searchedUsers) { user ->
+                    items(viewModel.friendResults) { user ->
                         ActiveChatItem(
-                            name = user.name ?: "Unknown User",
+                            name = user.name.ifBlank { "Unknown User" },
                             time = "",
                             badge = user.major ?: "",
                             tag = "ID: ${user.id.take(5)}...",
                             message = "Tap to start chatting",
-                            photoUrl = user.photoUrl, // <-- FOTO PROFIL
+                            photoUrl = user.photoUrl,
                             onClick = {
                                 val generatedRoomId = getChatRoomId(currentUserId, user.id)
                                 onChatClick(user.id, generatedRoomId)

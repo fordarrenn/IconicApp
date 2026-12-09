@@ -101,6 +101,7 @@ class ChatViewModel : ViewModel() {
     fun updateSearchQuery(query: String) {
         searchQuery = query
         filterChats()
+        updateFriendQuery(query)
     }
 
     fun selectCategory(category: String) {

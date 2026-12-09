@@ -41,7 +41,9 @@ import org.umn.iconic.ui.theme.*
 @Composable
 fun MainPageScreen(
     viewModel: MainPageViewModel = viewModel(),
-    onNavigateToChat: (String, String) -> Unit = { _, _ -> }
+    onNavigateToChat: (String, String) -> Unit = { _, _ -> },
+    onOpenNotifications: () -> Unit = {},
+    onOpenUserProfile: ((String) -> Unit)? = null
 ) {
     val scrollState = rememberScrollState()
 
@@ -72,14 +74,20 @@ fun MainPageScreen(
                 ),
                 title = { IconicLogo() },
                 actions = {
-                    IconButton(onClick = {}) {
-                        Icon(Icons.Default.Bolt, null, tint = PurplePrimary)
+                    IconButton(onClick = onOpenNotifications) {
+                        Icon(Icons.Default.Notifications, null, tint = MaterialTheme.colorScheme.onBackground)
                     }
                     Box(
                         Modifier
                             .padding(end = 12.dp)
                             .size(34.dp)
-                            .clip(CircleShape),
+                            .clip(CircleShape)
+                            .clickable {
+                                val cardUserId = viewModel.currentCard?.userId
+                                if (!cardUserId.isNullOrBlank()) {
+                                    onOpenUserProfile?.invoke(cardUserId)
+                                }
+                            },
                         contentAlignment = Alignment.Center
                     ) {
                         AvatarBadge(size = 34)
