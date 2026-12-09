@@ -13,7 +13,6 @@ import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Order
 import io.github.jan.supabase.storage.storage
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
@@ -26,7 +25,6 @@ import org.umn.iconic.screens.chat.getChatRoomId
 import java.time.Instant
 import java.util.UUID
 
-// Model untuk JOIN dari Supabase
 @Serializable
 data class FlashCardWithProfile(
     val id: String,
@@ -175,16 +173,14 @@ class MainPageViewModel : ViewModel() {
                     chatRoomId = roomId,
                     senderId = currentUserId,
                     content = templateMessage,
-                    createdAt = Instant.now().toString()
+                    createdAt = Instant.now().toString(),
+                    status = "pending"
                 )
 
-
+                // Kirim pesan ke database
                 SupabaseNetwork.client.postgrest["messages"].insert(newMessage)
 
-
-                delay(1500)
-
-
+                // Pindah ke halaman chat
                 showIcebreakerSheet = false
                 navigateToChat = Pair(card.name, roomId)
             } catch (e: Exception) {

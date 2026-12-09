@@ -220,9 +220,22 @@ fun ProfileScreen(
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            StatCard("12", "Hangouts Joined", Modifier.weight(1f))
-            StatCard("28", "Flash Matches",   Modifier.weight(1f))
-            StatCard("98%","Trust Score",     Modifier.weight(1f))
+            StatCard(
+                value = (profile?.hangoutsJoined ?: 0).toString(),
+                label = "Hangouts Joined",
+                modifier = Modifier.weight(1f)
+            )
+            // UBAH BAGIAN INI (MENGGUNAKAN TOTAL CHATS)
+            StatCard(
+                value = viewModel.totalChats.toString(),
+                label = "Flash Matches",
+                modifier = Modifier.weight(1f)
+            )
+            StatCard(
+                value = "${profile?.trustScore ?: 0}%",
+                label = "Trust Score",
+                modifier = Modifier.weight(1f)
+            )
         }
 
         MenuRow(Icons.Default.Badge,        "Student Verification Status")

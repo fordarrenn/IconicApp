@@ -17,6 +17,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,6 +32,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.umn.iconic.components.*
 import org.umn.iconic.data.FlashCard
 import org.umn.iconic.ui.theme.*
@@ -39,10 +41,13 @@ import org.umn.iconic.ui.theme.*
 @Composable
 fun MainPageScreen(
     viewModel: MainPageViewModel = viewModel(),
-    onNavigateToChat: (String, String) -> Unit = { _, _ -> } // Bawa Nama Target & RoomId
+    onNavigateToChat: (String, String) -> Unit = { _, _ -> }
 ) {
     val scrollState = rememberScrollState()
 
+    // State untuk Pull-to-Refresh
+    var isRefreshing by remember { mutableStateOf(false) }
+    val coroutineScope = rememberCoroutineScope()
 
     LaunchedEffect(viewModel.navigateToChat) {
         viewModel.navigateToChat?.let { (targetName, roomId) ->
@@ -83,116 +88,129 @@ fun MainPageScreen(
             )
         }
     ) { padding ->
-        Box(
-            Modifier
+        // BUNGKUS DENGAN PullToRefreshBox
+        PullToRefreshBox(
+            isRefreshing = isRefreshing,
+            onRefresh = {
+                isRefreshing = true
+                viewModel.loadFlashCards() // Ambil data terbaru dari Supabase
+                coroutineScope.launch {
+                    delay(1500) // Animasi loading sebentar
+                    isRefreshing = false
+                }
+            },
+            modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
         ) {
-            Column(
-                Modifier
-                    .fillMaxSize()
-                    .verticalScroll(scrollState)
-                    .padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                PrivacyBlurPill()
+            Box(Modifier.fillMaxSize()) {
+                Column(
+                    Modifier
+                        .fillMaxSize()
+                        .verticalScroll(scrollState)
+                        .padding(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    PrivacyBlurPill()
 
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(viewModel.availableFilters) { f ->
-                        val selected = viewModel.selectedFilter == f
-                        FilterChip(
-                            selected = selected,
-                            onClick = { viewModel.selectFilter(f) },
-                            label = { Text(f, fontSize = 11.sp) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = PurplePrimary,
-                                selectedLabelColor = Color.White,
-                                containerColor = MaterialTheme.colorScheme.surface,
-                                labelColor = MaterialTheme.colorScheme.onSurface
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(viewModel.availableFilters) { f ->
+                            val selected = viewModel.selectedFilter == f
+                            FilterChip(
+                                selected = selected,
+                                onClick = { viewModel.selectFilter(f) },
+                                label = { Text(f, fontSize = 11.sp) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = PurplePrimary,
+                                    selectedLabelColor = Color.White,
+                                    containerColor = MaterialTheme.colorScheme.surface,
+                                    labelColor = MaterialTheme.colorScheme.onSurface
+                                )
                             )
-                        )
+                        }
                     }
-                }
 
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        StatusDot(SuccessGreen, 10)
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            "Flash Match",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 14.sp,
-                            color = MaterialTheme.colorScheme.onBackground
-                        )
-                    }
-                    TagChip(
-                        "${viewModel.cardsList.size + 10} Online",
-                        containerColor = SuccessGreen.copy(alpha = 0.15f),
-                        contentColor = SuccessGreen
-                    )
-                }
-
-                LookingForSomeoneCard(onCreateClick = { viewModel.openCreateSheet() })
-                WalledGardenInfoCard()
-
-                val activeCard = viewModel.currentCard
-                if (activeCard != null) {
-                    FlashCardPreview(activeCard)
-                    FlashActionRow(
-                        onSkip = { viewModel.nextCard() },
-                        onMatch = { viewModel.openIcebreaker(activeCard) }
-                    )
-                } else {
-                    Box(
-                        Modifier.fillMaxWidth().height(160.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            "No more Flash Cards in your area!",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 13.sp
-                        )
-                    }
-                }
-                Spacer(Modifier.height(24.dp))
-            }
-
-            AnimatedVisibility(
-                visible = viewModel.matchBannerMessage != null,
-                enter = slideInVertically(initialOffsetY = { -it }) + fadeIn(),
-                exit = slideOutVertically(targetOffsetY = { -it }) + fadeOut(),
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
-            ) {
-                Card(
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = PurplePrimary),
-                    elevation = CardDefaults.cardElevation(6.dp)
-                ) {
                     Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Bolt, null, tint = WarningAmber, modifier = Modifier.size(20.dp))
-                            Spacer(Modifier.width(10.dp))
+                            StatusDot(SuccessGreen, 10)
+                            Spacer(Modifier.width(6.dp))
                             Text(
-                                text = viewModel.matchBannerMessage ?: "",
-                                color = Color.White,
+                                "Flash Match",
                                 fontWeight = FontWeight.Bold,
+                                fontSize = 14.sp,
+                                color = MaterialTheme.colorScheme.onBackground
+                            )
+                        }
+                        TagChip(
+                            "${viewModel.cardsList.size + 10} Online",
+                            containerColor = SuccessGreen.copy(alpha = 0.15f),
+                            contentColor = SuccessGreen
+                        )
+                    }
+
+                    LookingForSomeoneCard(onCreateClick = { viewModel.openCreateSheet() })
+                    WalledGardenInfoCard()
+
+                    val activeCard = viewModel.currentCard
+                    if (activeCard != null) {
+                        FlashCardPreview(activeCard)
+                        FlashActionRow(
+                            onSkip = { viewModel.nextCard() },
+                            onMatch = { viewModel.openIcebreaker(activeCard) }
+                        )
+                    } else {
+                        Box(
+                            Modifier.fillMaxWidth().height(160.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                "No more Flash Cards in your area!",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 fontSize = 13.sp
                             )
                         }
-                        TextButton(onClick = { viewModel.dismissBanner() }) {
-                            Text("Chat", color = WarningAmber, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    }
+                    Spacer(Modifier.height(24.dp))
+                }
+
+                // Banner Notifikasi tetap di posisi yang sama
+                AnimatedVisibility(
+                    visible = viewModel.matchBannerMessage != null,
+                    enter = slideInVertically(initialOffsetY = { -it }) + fadeIn(),
+                    exit = slideOutVertically(targetOffsetY = { -it }) + fadeOut(),
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                ) {
+                    Card(
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = PurplePrimary),
+                        elevation = CardDefaults.cardElevation(6.dp)
+                    ) {
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.Bolt, null, tint = WarningAmber, modifier = Modifier.size(20.dp))
+                                Spacer(Modifier.width(10.dp))
+                                Text(
+                                    text = viewModel.matchBannerMessage ?: "",
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp
+                                )
+                            }
+                            TextButton(onClick = { viewModel.dismissBanner() }) {
+                                Text("Chat", color = WarningAmber, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            }
                         }
                     }
                 }
@@ -220,7 +238,7 @@ fun MainPageScreen(
     }
 }
 
-// --- KOMPONEN UI (JANGAN DIHAPUS) ---
+// --- KOMPONEN UI (BIARKAN SAMA SEPERTI ASLINYA) ---
 
 @Composable
 private fun PrivacyBlurPill() {
@@ -317,7 +335,6 @@ private fun FlashCardPreview(card: FlashCard) {
                     .background(Color(0xFF2A2540)),
                 contentAlignment = Alignment.Center
             ) {
-                // TAMBAHAN: Cek gambar dari Supabase dulu
                 if (card.imageUrl != null) {
                     AsyncImage(
                         model = card.imageUrl,
@@ -471,7 +488,6 @@ private fun IcebreakerBottomSheet(
     }
 }
 
-// FUNGSI YANG BARU DENGAN GAMBAR & GALERI
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CreateFlashMatchModal(
@@ -482,7 +498,6 @@ private fun CreateFlashMatchModal(
     var location by remember { mutableStateOf("Kantin C") }
     var selectedImageUri by remember { mutableStateOf<Uri?>(null) }
 
-    // Launcher untuk buka Galeri HP
     val galleryLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
@@ -513,7 +528,6 @@ private fun CreateFlashMatchModal(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                // AREA PREVIEW GAMBAR & TOMBOL GALERI
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()

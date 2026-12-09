@@ -13,6 +13,7 @@ import io.github.jan.supabase.gotrue.auth
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.storage.storage
 import kotlinx.coroutines.launch
+import org.umn.iconic.data.Message
 import org.umn.iconic.data.UserProfile
 import org.umn.iconic.network.SupabaseNetwork
 
@@ -26,6 +27,10 @@ class ProfileViewModel(context: Context) : ViewModel() {
     var userProfile by mutableStateOf<UserProfile?>(null)
         private set
 
+    // STATE BARU UNTUK MENGHITUNG JUMLAH CHAT
+    var totalChats by mutableStateOf(0)
+        private set
+
     var isUploadingPhoto by mutableStateOf(false)
         private set
 
@@ -34,6 +39,7 @@ class ProfileViewModel(context: Context) : ViewModel() {
 
     init {
         loadProfile()
+        loadChatStats() // Panggil hitungan chat
     }
 
     fun loadProfile() {
@@ -64,6 +70,25 @@ class ProfileViewModel(context: Context) : ViewModel() {
                 Log.e("SUPABASE_ERROR", "Failed to load profile", e)
             } finally {
                 isLoading = false
+            }
+        }
+    }
+
+    // FUNGSI BARU: Menghitung total obrolan
+    private fun loadChatStats() {
+        val userId = currentUserId
+        if (userId.isBlank()) return
+
+        viewModelScope.launch {
+            try {
+                val result = SupabaseNetwork.client.postgrest["messages"].select {
+                    filter { like("chat_room_id", "%$userId%") }
+                }
+                val allMessages = result.decodeList<Message>()
+                // Hitung jumlah room unik
+                totalChats = allMessages.map { it.chatRoomId }.distinct().size
+            } catch (e: Exception) {
+                Log.e("PROFILE_STATS", "Gagal load chat stats", e)
             }
         }
     }

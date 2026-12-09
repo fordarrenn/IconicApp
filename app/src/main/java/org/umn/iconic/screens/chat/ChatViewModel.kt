@@ -17,7 +17,8 @@ data class ChatPreviewUI(
     val roomId: String,
     val targetName: String,
     val lastMessage: String,
-    val status: String
+    val status: String,
+    val photoUrl: String? = null // <-- TAMBAHAN BARU UNTUK FOTO PROFIL
 )
 
 class ChatViewModel : ViewModel() {
@@ -116,7 +117,8 @@ class ChatViewModel : ViewModel() {
                         roomId = roomId,
                         targetName = profileResult?.name ?: "User",
                         lastMessage = lastMsg?.content ?: "",
-                        status = lastMsg?.status ?: "pending"
+                        status = lastMsg?.status ?: "pending",
+                        photoUrl = profileResult?.photoUrl // <-- TAMBAHAN BARU
                     )
                 }
                 allChats = chatList

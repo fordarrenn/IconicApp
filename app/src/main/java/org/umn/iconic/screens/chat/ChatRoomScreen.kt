@@ -4,7 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -12,6 +12,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Schedule
@@ -21,15 +22,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import coil.compose.AsyncImage
 import org.umn.iconic.components.AvatarBadge
 import org.umn.iconic.components.StatusDot
 import org.umn.iconic.components.TagChip
 import org.umn.iconic.ui.theme.*
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -44,16 +50,14 @@ fun ChatRoomScreen(
         factory = ChatRoomViewModelFactory(chatRoomId = chatRoomId)
     )
     val listState = rememberLazyListState()
-    val imeBottom = WindowInsets.ime.getBottom(density)
 
     val messages by viewModel.messages.collectAsState()
     var messageInput by remember { mutableStateOf("") }
 
-    // LOGIKA PENTING: Cek apakah saya pengirim pesan pertama
     val isIPengirim = messages.firstOrNull()?.senderId == currentUserId
 
-    LaunchedEffect(imeBottom, messages.size) {
-        if (messages.isNotEmpty() && imeBottom > 0) {
+    LaunchedEffect(messages.size) {
+        if (messages.isNotEmpty()) {
             listState.animateScrollToItem(messages.lastIndex)
         }
     }
@@ -71,7 +75,17 @@ fun ChatRoomScreen(
                 },
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        AvatarBadge(size = 36)
+                        if (viewModel.otherUserProfile?.photoUrl != null) {
+                            AsyncImage(
+                                model = viewModel.otherUserProfile?.photoUrl,
+                                contentDescription = "Profile",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.size(36.dp).clip(CircleShape)
+                            )
+                        } else {
+                            AvatarBadge(size = 36)
+                        }
+
                         Spacer(Modifier.width(8.dp))
                         Column {
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -104,10 +118,8 @@ fun ChatRoomScreen(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     if (isIPengirim) {
-                        // JIKA SAYA PENGIRIM: Jangan tampilkan tombol terima
                         Text("Menunggu persetujuan dari $userName...", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     } else {
-                        // JIKA SAYA PENERIMA: Tampilkan tombol terima
                         Text("Chat ini masih berupa Request.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(Modifier.height(8.dp))
                         Button(
@@ -123,7 +135,6 @@ fun ChatRoomScreen(
                     }
                 }
             } else {
-                // JIKA SUDAH ACCEPTED: Tampilkan kolom ketik
                 Column(
                     Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).navigationBarsPadding().padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -180,27 +191,84 @@ fun ChatRoomScreen(
                 TagChip("Today • Flash Hangout Active", containerColor = MaterialTheme.colorScheme.onSurface, contentColor = MaterialTheme.colorScheme.surface, fontSize = 10)
             }
 
-            items(messages, key = { it.id }) { msg ->
+            itemsIndexed(messages) { index, msg ->
                 val isFromMe = msg.senderId == currentUserId
-                if (isFromMe) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = PurplePrimary), modifier = Modifier.fillMaxWidth(0.75f)) {
-                            Column(Modifier.padding(12.dp)) {
-                                Text(text = msg.content, fontSize = 12.sp, color = Color.White)
-                                Spacer(Modifier.height(4.dp))
-                                Text(text = msg.createdAt.orEmpty(), fontSize = 9.sp, color = Color.White.copy(alpha = 0.75f), modifier = Modifier.align(Alignment.End))
-                            }
+
+                // LOGIKA PEMISAH TANGGAL
+                val currentDate = formatChatDate(msg.createdAt)
+                val previousDate = if (index > 0) formatChatDate(messages[index - 1].createdAt) else ""
+                val showDateHeader = currentDate != previousDate
+
+                Column {
+                    if (showDateHeader) {
+                        Box(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            TagChip(
+                                currentDate,
+                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = 10
+                            )
                         }
                     }
-                } else {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start, verticalAlignment = Alignment.Bottom) {
-                        AvatarBadge(size = 28)
-                        Spacer(Modifier.width(8.dp))
-                        Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), elevation = CardDefaults.cardElevation(1.dp), modifier = Modifier.fillMaxWidth(0.8f)) {
-                            Column(Modifier.padding(12.dp)) {
-                                Text(text = msg.content, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
-                                Spacer(Modifier.height(4.dp))
-                                Text(text = msg.createdAt.orEmpty(), fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.align(Alignment.End))
+
+                    if (isFromMe) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = PurplePrimary), modifier = Modifier.fillMaxWidth(0.75f)) {
+                                Column(Modifier.padding(12.dp)) {
+                                    Text(text = msg.content, fontSize = 12.sp, color = Color.White)
+                                    Spacer(Modifier.height(4.dp))
+                                    Row(
+                                        modifier = Modifier.align(Alignment.End),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = msg.createdAt.substringAfter("T").take(5),
+                                            fontSize = 9.sp,
+                                            color = Color.White.copy(alpha = 0.75f)
+                                        )
+                                        Spacer(Modifier.width(4.dp))
+
+                                        val isRead = viewModel.lastReadByOtherUser != null &&
+                                                msg.createdAt < viewModel.lastReadByOtherUser!!
+
+                                        Icon(
+                                            imageVector = Icons.Default.DoneAll,
+                                            contentDescription = if (isRead) "Read" else "Unread",
+                                            tint = if (isRead) Color.Cyan else Color.LightGray,
+                                            modifier = Modifier.size(12.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start, verticalAlignment = Alignment.Bottom) {
+                            if (viewModel.otherUserProfile?.photoUrl != null) {
+                                AsyncImage(
+                                    model = viewModel.otherUserProfile?.photoUrl,
+                                    contentDescription = "Profile",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.size(28.dp).clip(CircleShape)
+                                )
+                            } else {
+                                AvatarBadge(size = 28)
+                            }
+
+                            Spacer(Modifier.width(8.dp))
+                            Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), elevation = CardDefaults.cardElevation(1.dp), modifier = Modifier.fillMaxWidth(0.8f)) {
+                                Column(Modifier.padding(12.dp)) {
+                                    Text(text = msg.content, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(
+                                        text = msg.createdAt.substringAfter("T").take(5),
+                                        fontSize = 9.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.align(Alignment.End)
+                                    )
+                                }
                             }
                         }
                     }
@@ -209,6 +277,27 @@ fun ChatRoomScreen(
 
             item { Spacer(Modifier.height(24.dp)) }
         }
+    }
+}
+
+// FUNGSI UNTUK FORMAT TANGGAL
+fun formatChatDate(dateString: String): String {
+    return try {
+        val cleanDate = dateString.substringBefore("T")
+        val inputFormat = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+        val date = inputFormat.parse(cleanDate) ?: return "Beberapa Waktu Lalu"
+
+        val today = Date()
+        val isToday = inputFormat.format(date) == inputFormat.format(today)
+
+        return if (isToday) {
+            "HARI INI"
+        } else {
+            val outputFormat = SimpleDateFormat("dd MMM yyyy", Locale.getDefault())
+            outputFormat.format(date)
+        }
+    } catch (e: Exception) {
+        "Beberapa Waktu Lalu"
     }
 }
 
