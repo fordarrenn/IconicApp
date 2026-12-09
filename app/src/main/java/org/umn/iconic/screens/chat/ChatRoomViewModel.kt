@@ -61,6 +61,9 @@ class ChatRoomViewModel(
     var lastReadByOtherUser by mutableStateOf<String?>(null)
         private set
 
+    var otherUserId by mutableStateOf<String?>(null)
+        private set
+
     var otherUserProfile by mutableStateOf<OtherUserProfile?>(null)
         private set
 
@@ -116,10 +119,11 @@ class ChatRoomViewModel(
                     .select { filter { eq("id", chatRoomId) } }
                     .decodeSingleOrNull<ChatRoomData>()
 
-                val otherUserId = resolveOtherUserId(roomData, currentUserId) ?: return@launch
+                val resolvedId = resolveOtherUserId(roomData, currentUserId) ?: return@launch
+                otherUserId = resolvedId
 
                 val profile = supabase.postgrest["profiles"]
-                    .select { filter { eq("id", otherUserId) } }
+                    .select { filter { eq("id", resolvedId) } }
                     .decodeSingleOrNull<OtherUserProfile>()
                 otherUserProfile = profile
             } catch (e: Exception) {
@@ -142,12 +146,15 @@ class ChatRoomViewModel(
                     } else {
                         roomData.lastReadByUser1
                     }
-                    if (otherUserProfile == null && currentUserId != null) {
-                        val otherUserId = resolveOtherUserId(roomData, currentUserId)
-                        if (otherUserId != null) {
-                            otherUserProfile = supabase.postgrest["profiles"]
-                                .select { filter { eq("id", otherUserId) } }
-                                .decodeSingleOrNull<OtherUserProfile>()
+                    if (currentUserId != null) {
+                        val resolvedId = resolveOtherUserId(roomData, currentUserId)
+                        if (resolvedId != null) {
+                            otherUserId = resolvedId
+                            if (otherUserProfile == null) {
+                                otherUserProfile = supabase.postgrest["profiles"]
+                                    .select { filter { eq("id", resolvedId) } }
+                                    .decodeSingleOrNull<OtherUserProfile>()
+                            }
                         }
                     }
                 }

@@ -233,13 +233,6 @@ fun ProfileScreen(
                                     fontSize = 12.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
-                                if (!profile.phone.isNullOrBlank()) {
-                                    Text(
-                                        "Phone: ${profile.phone}",
-                                        fontSize = 11.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
                             }
                         }
 
@@ -357,8 +350,8 @@ fun ProfileScreen(
         EditProfileDialog(
             currentProfile = profile,
             onDismiss = { viewModel.showEditDialog = false },
-            onSave = { name, studentId, phone, email, major, age ->
-                viewModel.updateProfileDetails(name, studentId, phone, email, major, age)
+            onSave = { name, studentId, email, major, age ->
+                viewModel.updateProfileDetails(name, studentId, email, major, age)
             }
         )
     }
@@ -368,11 +361,10 @@ fun ProfileScreen(
 private fun EditProfileDialog(
     currentProfile: org.umn.iconic.data.UserProfile,
     onDismiss: () -> Unit,
-    onSave: (name: String, studentId: String?, phone: String?, email: String, major: String, age: Int?) -> Unit
+    onSave: (name: String, studentId: String?, email: String, major: String, age: Int?) -> Unit
 ) {
     var name by remember { mutableStateOf(currentProfile.name) }
     var studentId by remember { mutableStateOf(currentProfile.studentId ?: "") }
-    var phone by remember { mutableStateOf(currentProfile.phone ?: "") }
     var email by remember { mutableStateOf(currentProfile.email) }
     var major by remember { mutableStateOf(currentProfile.major) }
     var ageText by remember { mutableStateOf(currentProfile.age?.toString() ?: "") }
@@ -393,13 +385,6 @@ private fun EditProfileDialog(
                     value = studentId,
                     onValueChange = { studentId = it },
                     label = { Text("NIM / Student ID") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = phone,
-                    onValueChange = { phone = it },
-                    label = { Text("Phone Number") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -432,7 +417,6 @@ private fun EditProfileDialog(
                     onSave(
                         name,
                         studentId.ifBlank { null },
-                        phone.ifBlank { null },
                         email,
                         major,
                         ageText.toIntOrNull()

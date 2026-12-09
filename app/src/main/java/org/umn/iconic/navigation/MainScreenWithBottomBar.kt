@@ -84,8 +84,13 @@ fun MainScreenWithBottomBar(
                             onOpenNotifications = {
                                 appNavigator.navigateTo(SubScreen.Notifications.route)
                             },
-                            onOpenUserProfile = { userId ->
-                                appNavigator.navigateTo(SubScreen.UserProfile.createRoute(userId))
+                            onOpenOwnProfile = {
+                                tabNavController.navigate(AppScreen.Profile.route)
+                            },
+                            onOpenOtherProfile = {
+                                userId -> appNavigator.navigateTo(
+                                SubScreen.UserProfile.createRoute(userId)
+                                )
                             }
                         )
                     }

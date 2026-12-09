@@ -29,10 +29,8 @@ private data class RemoteProfileRow(
     val id: String,
     @SerialName("full_name") val fullName: String? = null,
     @SerialName("student_id") val studentId: String? = null,
-    val phone: String? = null,
     val email: String? = null,
     val major: String? = null,
-    val age: Int? = null,
     @SerialName("photo_url") val photoUrl: String? = null
 )
 
@@ -79,15 +77,16 @@ class ProfileViewModel(
         fallbackUserId: String,
         existing: UserProfile?
     ): UserProfile {
-        val authEmail = SupabaseNetwork.client.auth.currentUserOrNull()?.email ?: ""
+        val currentUser = SupabaseNetwork.client.auth.currentUserOrNull()
+        val authEmail = if (fallbackUserId == currentUser?.id) currentUser.email ?: "" else ""
         return UserProfile(
             id = id.ifBlank { fallbackUserId },
             name = fullName?.trim()?.takeIf { it.isNotBlank() } ?: existing?.name ?: "Student",
             studentId = studentId?.trim()?.takeIf { it.isNotBlank() } ?: existing?.studentId,
-            phone = phone?.trim()?.takeIf { it.isNotBlank() } ?: existing?.phone,
+            phone = existing?.phone,
             email = email?.trim()?.takeIf { it.isNotBlank() } ?: existing?.email ?: authEmail,
             major = major?.trim()?.takeIf { it.isNotBlank() } ?: existing?.major ?: "Major",
-            age = age ?: existing?.age,
+            age = existing?.age,
             photoUrl = photoUrl?.trim()?.takeIf { it.isNotBlank() } ?: existing?.photoUrl,
             lastLatitude = existing?.lastLatitude,
             lastLongitude = existing?.lastLongitude,
@@ -132,10 +131,8 @@ class ProfileViewModel(
                             "id",
                             "full_name",
                             "student_id",
-                            "phone",
                             "email",
                             "major",
-                            "age",
                             "photo_url"
                         )
                     ) {
@@ -150,10 +147,11 @@ class ProfileViewModel(
                         db.userProfileDao().saveProfile(mapped)
                     }
                 } else if (userProfile == null) {
+                    val currentUser = SupabaseNetwork.client.auth.currentUserOrNull()
                     val fallback = UserProfile(
                         id = userId,
                         name = "Student",
-                        email = SupabaseNetwork.client.auth.currentUserOrNull()?.email ?: "",
+                        email = if (userId == currentUser?.id) currentUser.email ?: "" else "",
                         major = "Major"
                     )
                     userProfile = fallback
@@ -198,7 +196,6 @@ class ProfileViewModel(
     fun updateProfileDetails(
         name: String,
         studentId: String?,
-        phone: String?,
         email: String,
         major: String,
         age: Int?
@@ -210,7 +207,6 @@ class ProfileViewModel(
             id = userId,
             name = cleanName,
             studentId = studentId?.trim()?.ifBlank { null },
-            phone = phone?.trim()?.ifBlank { null },
             email = email.trim(),
             major = major.trim().ifBlank { "Major" },
             age = age
@@ -223,10 +219,8 @@ class ProfileViewModel(
                     "id" to userId,
                     "full_name" to updated.name,
                     "student_id" to updated.studentId,
-                    "phone" to updated.phone,
                     "email" to updated.email,
                     "major" to updated.major,
-                    "age" to updated.age,
                     "photo_url" to updated.photoUrl
                 )
                 SupabaseNetwork.client
@@ -293,10 +287,8 @@ class ProfileViewModel(
                     "id" to userId,
                     "full_name" to updated.name,
                     "student_id" to updated.studentId,
-                    "phone" to updated.phone,
                     "email" to updated.email,
                     "major" to updated.major,
-                    "age" to updated.age,
                     "photo_url" to publicUrl
                 )
 

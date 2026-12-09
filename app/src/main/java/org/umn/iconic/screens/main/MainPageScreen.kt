@@ -43,13 +43,17 @@ fun MainPageScreen(
     viewModel: MainPageViewModel = viewModel(),
     onNavigateToChat: (String, String) -> Unit = { _, _ -> },
     onOpenNotifications: () -> Unit = {},
-    onOpenUserProfile: ((String) -> Unit)? = null
+    onOpenOwnProfile: () -> Unit = {},
+    onOpenOtherProfile: ((String) -> Unit)? = null
 ) {
     val scrollState = rememberScrollState()
 
-    // State untuk Pull-to-Refresh
     var isRefreshing by remember { mutableStateOf(false) }
     val coroutineScope = rememberCoroutineScope()
+
+    LaunchedEffect(Unit) {
+        viewModel.loadCurrentUserPhoto()
+    }
 
     LaunchedEffect(viewModel.navigateToChat) {
         viewModel.navigateToChat?.let { (targetName, roomId) ->
@@ -75,35 +79,49 @@ fun MainPageScreen(
                 title = { IconicLogo() },
                 actions = {
                     IconButton(onClick = onOpenNotifications) {
-                        Icon(Icons.Default.Notifications, null, tint = MaterialTheme.colorScheme.onBackground)
+                        Icon(
+                            Icons.Default.Notifications,
+                            contentDescription = "Notifications",
+                            tint = MaterialTheme.colorScheme.onBackground
+                        )
                     }
                     Box(
                         Modifier
                             .padding(end = 12.dp)
                             .size(34.dp)
                             .clip(CircleShape)
-                            .clickable {
-                                val cardUserId = viewModel.currentCard?.userId
-                                if (!cardUserId.isNullOrBlank()) {
-                                    onOpenUserProfile?.invoke(cardUserId)
-                                }
-                            },
+                            .background(PurplePrimaryLight)
+                            .clickable { onOpenOwnProfile() },
                         contentAlignment = Alignment.Center
                     ) {
-                        AvatarBadge(size = 34)
+                        val ownPhoto = viewModel.currentUserPhotoUrl
+                        if (!ownPhoto.isNullOrBlank()) {
+                            AsyncImage(
+                                model = ownPhoto,
+                                contentDescription = "My Profile",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Default.Person,
+                                contentDescription = "My Profile",
+                                tint = PurplePrimary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                     }
                 }
             )
         }
     ) { padding ->
-        // BUNGKUS DENGAN PullToRefreshBox
         PullToRefreshBox(
             isRefreshing = isRefreshing,
             onRefresh = {
                 isRefreshing = true
-                viewModel.loadFlashCards() // Ambil data terbaru dari Supabase
+                viewModel.loadFlashCards()
                 coroutineScope.launch {
-                    delay(1500) // Animasi loading sebentar
+                    delay(1500)
                     isRefreshing = false
                 }
             },
@@ -165,7 +183,14 @@ fun MainPageScreen(
 
                     val activeCard = viewModel.currentCard
                     if (activeCard != null) {
-                        FlashCardPreview(activeCard)
+                        FlashCardPreview(
+                            card = activeCard,
+                            onViewProfile = if (onOpenOtherProfile != null && activeCard.userId.isNotBlank()) {
+                                { onOpenOtherProfile(activeCard.userId) }
+                            } else {
+                                null
+                            }
+                        )
                         FlashActionRow(
                             onSkip = { viewModel.nextCard() },
                             onMatch = { viewModel.openIcebreaker(activeCard) }
@@ -185,7 +210,6 @@ fun MainPageScreen(
                     Spacer(Modifier.height(24.dp))
                 }
 
-                // Banner Notifikasi tetap di posisi yang sama
                 AnimatedVisibility(
                     visible = viewModel.matchBannerMessage != null,
                     enter = slideInVertically(initialOffsetY = { -it }) + fadeIn(),
@@ -217,7 +241,7 @@ fun MainPageScreen(
                                 )
                             }
                             TextButton(onClick = { viewModel.dismissBanner() }) {
-                                Text("Chat", color = WarningAmber, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                Text("Dismiss", color = WarningAmber, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                             }
                         }
                     }
@@ -245,8 +269,6 @@ fun MainPageScreen(
         )
     }
 }
-
-// --- KOMPONEN UI (BIARKAN SAMA SEPERTI ASLINYA) ---
 
 @Composable
 private fun PrivacyBlurPill() {
@@ -329,7 +351,10 @@ private fun WalledGardenInfoCard() {
 }
 
 @Composable
-private fun FlashCardPreview(card: FlashCard) {
+private fun FlashCardPreview(
+    card: FlashCard,
+    onViewProfile: (() -> Unit)? = null
+) {
     Card(
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = PurplePrimaryDark),
@@ -364,10 +389,31 @@ private fun FlashCardPreview(card: FlashCard) {
 
             Column(Modifier.padding(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("${card.name}, ${card.age}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text(
+                        text = "${card.name}, ${card.age}",
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp,
+                        modifier = if (onViewProfile != null) {
+                            Modifier.clickable { onViewProfile() }
+                        } else {
+                            Modifier
+                        }
+                    )
                     Spacer(Modifier.width(6.dp))
                     TagChip(card.badge, containerColor = Color.White.copy(alpha = 0.15f), contentColor = Color.White, fontSize = 9)
                     Spacer(Modifier.weight(1f))
+                    if (onViewProfile != null) {
+                        Text(
+                            text = "View Profile",
+                            color = WarningAmber,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier
+                                .clickable { onViewProfile() }
+                                .padding(end = 6.dp)
+                        )
+                    }
                     TagChip(card.slotsRemaining, containerColor = SuccessGreen, contentColor = Color.White, fontSize = 9)
                 }
                 Spacer(Modifier.height(2.dp))
@@ -463,16 +509,16 @@ private fun IcebreakerBottomSheet(
             }
 
             Text(
-                text = "Pilih templat konfirmasi rencana untuk mencairkan suasana dengan ${card.name}:",
+                text = "Choose an icebreaker template to start chatting with ${card.name}:",
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
             val templates = listOf(
-                "Aku lagi di perpus lt. 2, mau gabung?",
-                "Aku mau pesan kopi, ada yang mau titip?",
-                "Halo! Lagi di area ${card.location}, mau gabung?",
-                "Hai! Yuk ngobrol & diskusi bareng sebentar."
+                "I'm at the library 2nd floor, want to join?",
+                "I'm getting coffee, want anything?",
+                "Hey! I'm around ${card.location}, wanna hang out?",
+                "Hi! Let's chat and study/discuss for a bit."
             )
 
             templates.forEach { template ->
@@ -554,7 +600,7 @@ private fun CreateFlashMatchModal(
                     } else {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Icon(Icons.Default.Add, null, tint = MaterialTheme.colorScheme.onSurface)
-                            Text("Tap to add photo (Galeri)", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Tap to add photo (Gallery)", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
