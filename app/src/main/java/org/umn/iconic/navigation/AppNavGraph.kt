@@ -94,7 +94,8 @@ fun AppNavGraph(
                     if (notification.referenceId != null && notification.type == "chat") {
                         appNavigator.navigateTo("chat_room/Chat/${notification.referenceId}")
                     }
-                }
+                },
+                onBack = { appNavigator.back() }
             )
         }
 

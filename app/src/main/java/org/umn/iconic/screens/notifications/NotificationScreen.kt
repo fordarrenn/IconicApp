@@ -2,6 +2,7 @@ package org.umn.iconic.screens.notifications
 
 // revamp 2.0
 
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -51,9 +52,18 @@ import org.umn.iconic.ui.theme.PurplePrimaryLight
 @Composable
 fun NotificationScreen(
     viewModel: NotificationViewModel = viewModel(),
-    onBack: () -> Unit = {},
+    onBack: (() -> Unit)? = null,
     onNotificationClick: (AppNotification) -> Unit = {}
 ) {
+    val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+    val handleBack: () -> Unit = {
+        if (onBack != null) {
+            onBack()
+        } else {
+            backDispatcher?.onBackPressed()
+        }
+    }
+
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
@@ -64,7 +74,7 @@ fun NotificationScreen(
                     navigationIconContentColor = MaterialTheme.colorScheme.onBackground
                 ),
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = handleBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Back"
