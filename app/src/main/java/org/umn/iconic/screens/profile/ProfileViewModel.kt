@@ -11,6 +11,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.jan.supabase.gotrue.auth
 import io.github.jan.supabase.postgrest.postgrest
+import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.storage.storage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.firstOrNull
@@ -32,9 +33,7 @@ private data class RemoteProfileRow(
     val email: String? = null,
     val major: String? = null,
     val age: Int? = null,
-    @SerialName("photo_url") val photoUrl: String? = null,
-    @SerialName("hangouts_joined") val hangoutsJoined: Int? = null,
-    @SerialName("trust_score") val trustScore: Int? = null
+    @SerialName("photo_url") val photoUrl: String? = null
 )
 
 class ProfileViewModel(
@@ -76,19 +75,26 @@ class ProfileViewModel(
         loadChatStats()
     }
 
-    private fun RemoteProfileRow.toUserProfile(fallbackUserId: String): UserProfile {
+    private fun RemoteProfileRow.toUserProfile(
+        fallbackUserId: String,
+        existing: UserProfile?
+    ): UserProfile {
         val authEmail = SupabaseNetwork.client.auth.currentUserOrNull()?.email ?: ""
         return UserProfile(
             id = id.ifBlank { fallbackUserId },
-            name = fullName?.trim()?.takeIf { it.isNotBlank() } ?: "Student",
-            studentId = studentId?.trim()?.takeIf { it.isNotBlank() },
-            phone = phone?.trim()?.takeIf { it.isNotBlank() },
-            email = email?.trim()?.takeIf { it.isNotBlank() } ?: authEmail,
-            major = major?.trim()?.takeIf { it.isNotBlank() } ?: "Major",
-            age = age,
-            photoUrl = photoUrl?.trim()?.takeIf { it.isNotBlank() },
-            hangoutsJoined = hangoutsJoined ?: 0,
-            trustScore = trustScore ?: 100
+            name = fullName?.trim()?.takeIf { it.isNotBlank() } ?: existing?.name ?: "Student",
+            studentId = studentId?.trim()?.takeIf { it.isNotBlank() } ?: existing?.studentId,
+            phone = phone?.trim()?.takeIf { it.isNotBlank() } ?: existing?.phone,
+            email = email?.trim()?.takeIf { it.isNotBlank() } ?: existing?.email ?: authEmail,
+            major = major?.trim()?.takeIf { it.isNotBlank() } ?: existing?.major ?: "Major",
+            age = age ?: existing?.age,
+            photoUrl = photoUrl?.trim()?.takeIf { it.isNotBlank() } ?: existing?.photoUrl,
+            lastLatitude = existing?.lastLatitude,
+            lastLongitude = existing?.lastLongitude,
+            hangoutsJoined = existing?.hangoutsJoined ?: 0,
+            flashMatches = existing?.flashMatches ?: 0,
+            trustScore = existing?.trustScore ?: 100,
+            isOnline = existing?.isOnline ?: false
         )
     }
 
@@ -121,13 +127,24 @@ class ProfileViewModel(
 
                 val remoteRow = SupabaseNetwork.client
                     .postgrest["profiles"]
-                    .select {
+                    .select(
+                        columns = Columns.list(
+                            "id",
+                            "full_name",
+                            "student_id",
+                            "phone",
+                            "email",
+                            "major",
+                            "age",
+                            "photo_url"
+                        )
+                    ) {
                         filter { eq("id", userId) }
                     }
                     .decodeSingleOrNull<RemoteProfileRow>()
 
                 if (remoteRow != null) {
-                    val mapped = remoteRow.toUserProfile(userId)
+                    val mapped = remoteRow.toUserProfile(userId, cached)
                     userProfile = mapped
                     withContext(Dispatchers.IO) {
                         db.userProfileDao().saveProfile(mapped)
