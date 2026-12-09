@@ -16,10 +16,26 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 import org.umn.iconic.data.Message
 import org.umn.iconic.data.UserProfile
 import org.umn.iconic.data.db.AppDatabase
 import org.umn.iconic.network.SupabaseNetwork
+
+@Serializable
+private data class RemoteProfileRow(
+    val id: String,
+    @SerialName("full_name") val fullName: String? = null,
+    @SerialName("student_id") val studentId: String? = null,
+    val phone: String? = null,
+    val email: String? = null,
+    val major: String? = null,
+    val age: Int? = null,
+    @SerialName("photo_url") val photoUrl: String? = null,
+    @SerialName("hangouts_joined") val hangoutsJoined: Int? = null,
+    @SerialName("trust_score") val trustScore: Int? = null
+)
 
 class ProfileViewModel(
     context: Context,
@@ -60,6 +76,22 @@ class ProfileViewModel(
         loadChatStats()
     }
 
+    private fun RemoteProfileRow.toUserProfile(fallbackUserId: String): UserProfile {
+        val authEmail = SupabaseNetwork.client.auth.currentUserOrNull()?.email ?: ""
+        return UserProfile(
+            id = id.ifBlank { fallbackUserId },
+            name = fullName?.trim()?.takeIf { it.isNotBlank() } ?: "Student",
+            studentId = studentId?.trim()?.takeIf { it.isNotBlank() },
+            phone = phone?.trim()?.takeIf { it.isNotBlank() },
+            email = email?.trim()?.takeIf { it.isNotBlank() } ?: authEmail,
+            major = major?.trim()?.takeIf { it.isNotBlank() } ?: "Major",
+            age = age,
+            photoUrl = photoUrl?.trim()?.takeIf { it.isNotBlank() },
+            hangoutsJoined = hangoutsJoined ?: 0,
+            trustScore = trustScore ?: 100
+        )
+    }
+
     fun loadProfile() {
         val userId = effectiveUserId
         if (userId.isBlank()) {
@@ -67,12 +99,12 @@ class ProfileViewModel(
             if (userProfile == null) {
                 userProfile = UserProfile(
                     id = "",
-                    name = "User",
-                    email = "-",
-                    major = "-"
+                    name = "Student",
+                    email = "",
+                    major = "Major"
                 )
             }
-            errorMessage = "Session is over, please login!"
+            errorMessage = "Session expired. Please log in again."
             return
         }
 
@@ -87,24 +119,25 @@ class ProfileViewModel(
                     userProfile = cached
                 }
 
-                val remoteProfile = SupabaseNetwork.client
+                val remoteRow = SupabaseNetwork.client
                     .postgrest["profiles"]
                     .select {
                         filter { eq("id", userId) }
                     }
-                    .decodeSingleOrNull<UserProfile>()
+                    .decodeSingleOrNull<RemoteProfileRow>()
 
-                if (remoteProfile != null) {
-                    userProfile = remoteProfile
+                if (remoteRow != null) {
+                    val mapped = remoteRow.toUserProfile(userId)
+                    userProfile = mapped
                     withContext(Dispatchers.IO) {
-                        db.userProfileDao().saveProfile(remoteProfile)
+                        db.userProfileDao().saveProfile(mapped)
                     }
                 } else if (userProfile == null) {
                     val fallback = UserProfile(
                         id = userId,
-                        name = "User",
-                        email = "-",
-                        major = "-"
+                        name = "Student",
+                        email = SupabaseNetwork.client.auth.currentUserOrNull()?.email ?: "",
+                        major = "Major"
                     )
                     userProfile = fallback
                     withContext(Dispatchers.IO) {
@@ -112,16 +145,16 @@ class ProfileViewModel(
                     }
                 }
             } catch (e: Exception) {
-                Log.e("SUPABASE_ERROR", "Failed to load profile!", e)
+                Log.e("SUPABASE_ERROR", "Failed to load profile", e)
                 if (userProfile == null) {
                     userProfile = UserProfile(
                         id = userId,
-                        name = "User",
-                        email = "-",
-                        major = "-"
+                        name = "Student",
+                        email = "",
+                        major = "Major"
                     )
                 }
-                errorMessage = "Failed to load, please try again!"
+                errorMessage = "Failed to load profile. Pull down to try again."
             } finally {
                 isLoading = false
             }
@@ -140,7 +173,7 @@ class ProfileViewModel(
                 val allMessages = result.decodeList<Message>()
                 totalChats = allMessages.map { it.chatRoomId }.distinct().size
             } catch (e: Exception) {
-                Log.e("PROFILE_STATS", "Failed to load stats!", e)
+                Log.e("PROFILE_STATS", "Failed to load chat stats", e)
             }
         }
     }
@@ -154,23 +187,34 @@ class ProfileViewModel(
         age: Int?
     ) {
         val current = userProfile ?: return
-        val cleanName = name.trim().ifBlank { current.name.ifBlank { "User" } }
+        val userId = current.id.ifBlank { effectiveUserId }
+        val cleanName = name.trim().ifBlank { current.name.ifBlank { "Student" } }
         val updated = current.copy(
-            id = current.id.ifBlank { effectiveUserId },
+            id = userId,
             name = cleanName,
             studentId = studentId?.trim()?.ifBlank { null },
             phone = phone?.trim()?.ifBlank { null },
             email = email.trim(),
-            major = major.trim(),
+            major = major.trim().ifBlank { "Major" },
             age = age
         )
 
         viewModelScope.launch {
             try {
                 errorMessage = null
+                val payload = mapOf(
+                    "id" to userId,
+                    "full_name" to updated.name,
+                    "student_id" to updated.studentId,
+                    "phone" to updated.phone,
+                    "email" to updated.email,
+                    "major" to updated.major,
+                    "age" to updated.age,
+                    "photo_url" to updated.photoUrl
+                )
                 SupabaseNetwork.client
                     .postgrest["profiles"]
-                    .upsert(updated)
+                    .upsert(payload)
 
                 withContext(Dispatchers.IO) {
                     db.userProfileDao().saveProfile(updated)
@@ -178,19 +222,11 @@ class ProfileViewModel(
 
                 userProfile = updated
                 showEditDialog = false
-                Toast.makeText(
-                    appContext,
-                    "Profile has been saved",
-                    Toast.LENGTH_SHORT
-                ).show()
+                Toast.makeText(appContext, "Profile updated.", Toast.LENGTH_SHORT).show()
             } catch (e: Exception) {
-                Log.e("PROFILE_EDIT", "Failed to save profile!", e)
-                errorMessage = "Failed to save profile!"
-                Toast.makeText(
-                    appContext,
-                    "Failed to save profile, try again!",
-                    Toast.LENGTH_SHORT
-                ).show()
+                Log.e("PROFILE_EDIT", "Failed to update profile", e)
+                errorMessage = "Failed to save profile. Please try again."
+                Toast.makeText(appContext, "Failed to save profile.", Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -199,7 +235,7 @@ class ProfileViewModel(
         val userId = currentUserId
         if (userId.isBlank()) {
             isUploadingPhoto = false
-            Toast.makeText(appContext, "Session is over, please login!", Toast.LENGTH_SHORT).show()
+            Toast.makeText(appContext, "Please log in again.", Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -214,7 +250,7 @@ class ProfileViewModel(
                 }
 
                 if (bytes == null || bytes.isEmpty()) {
-                    Toast.makeText(appContext, "Image couldn't load!", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(appContext, "Unable to read image.", Toast.LENGTH_SHORT).show()
                     return@launch
                 }
 
@@ -230,26 +266,37 @@ class ProfileViewModel(
 
                 val current = userProfile ?: UserProfile(
                     id = userId,
-                    name = "User",
-                    email = "-",
-                    major = "-"
+                    name = "Student",
+                    email = "",
+                    major = "Major"
                 )
                 val updated = current.copy(id = userId, photoUrl = publicUrl)
 
+                val payload = mapOf(
+                    "id" to userId,
+                    "full_name" to updated.name,
+                    "student_id" to updated.studentId,
+                    "phone" to updated.phone,
+                    "email" to updated.email,
+                    "major" to updated.major,
+                    "age" to updated.age,
+                    "photo_url" to publicUrl
+                )
+
                 SupabaseNetwork.client
                     .postgrest["profiles"]
-                    .upsert(updated)
+                    .upsert(payload)
 
                 withContext(Dispatchers.IO) {
                     db.userProfileDao().saveProfile(updated)
                 }
 
                 userProfile = updated
-                Toast.makeText(appContext, "Profile picture has been updated!", Toast.LENGTH_SHORT).show()
+                Toast.makeText(appContext, "Profile photo updated.", Toast.LENGTH_SHORT).show()
             } catch (e: Exception) {
-                Log.e("UPLOAD_DEBUG", "Failed to upload profile picture!", e)
-                errorMessage = "Failed to upload profile picture!"
-                Toast.makeText(appContext, "Failed to upload profile picture, try again later!", Toast.LENGTH_SHORT).show()
+                Log.e("UPLOAD_DEBUG", "Failed to upload photo", e)
+                errorMessage = "Failed to upload photo. Please try again."
+                Toast.makeText(appContext, "Failed to upload photo.", Toast.LENGTH_SHORT).show()
             } finally {
                 isUploadingPhoto = false
             }

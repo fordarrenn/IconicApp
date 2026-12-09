@@ -72,10 +72,10 @@ fun ProfileScreen(
             if (croppedUri != null) {
                 viewModel.uploadPhoto(croppedUri)
             } else {
-                Toast.makeText(context, "Failed to crop!", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, "Unable to process cropped image.", Toast.LENGTH_SHORT).show()
             }
         } else if (result.resultCode == UCrop.RESULT_ERROR) {
-            Toast.makeText(context, "Failed to crop!", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, "Failed to crop image.", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -108,7 +108,7 @@ fun ProfileScreen(
 
                 cropLauncher.launch(cropIntent)
             } catch (_: Exception) {
-                Toast.makeText(context, "Failed to open photo editor", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, "Unable to open photo editor.", Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -164,8 +164,12 @@ fun ProfileScreen(
                                         .padding(4.dp)
                                 )
                             } else {
+                                val photoModel = profile?.photoUrl
+                                    ?.trim()
+                                    ?.takeIf { it.isNotBlank() && it.startsWith("http") }
+
                                 AsyncImage(
-                                    model = profile?.photoUrl?.takeIf { it.isNotBlank() },
+                                    model = photoModel,
                                     contentDescription = "Profile Picture",
                                     contentScale = ContentScale.Crop,
                                     placeholder = painterResource(id = android.R.drawable.ic_menu_camera),
@@ -197,8 +201,8 @@ fun ProfileScreen(
                         Spacer(Modifier.width(12.dp))
 
                         Column(Modifier.weight(1f)) {
-                            val baseName = profile?.name?.takeIf { it.isNotBlank() }
-                                ?: if (viewModel.isLoading) "Loading profile..." else "User"
+                            val baseName = profile?.name?.trim()?.takeIf { it.isNotBlank() }
+                                ?: if (viewModel.isLoading) "Loading profile..." else "Student"
                             val displayName = if (profile?.age != null) {
                                 "$baseName, ${profile.age}"
                             } else {
@@ -220,7 +224,7 @@ fun ProfileScreen(
                                     )
                                 }
                                 Text(
-                                    profile.major.ifBlank { "Jurusan" },
+                                    profile.major.ifBlank { "Major" },
                                     fontSize = 12.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -231,7 +235,7 @@ fun ProfileScreen(
                                 )
                                 if (!profile.phone.isNullOrBlank()) {
                                     Text(
-                                        "Tel: ${profile.phone}",
+                                        "Phone: ${profile.phone}",
                                         fontSize = 11.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
