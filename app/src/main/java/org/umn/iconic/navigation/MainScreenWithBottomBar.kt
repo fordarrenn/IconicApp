@@ -85,7 +85,13 @@ fun MainScreenWithBottomBar(
                                 appNavigator.navigateTo(SubScreen.Notifications.route)
                             },
                             onOpenOwnProfile = {
-                                tabNavController.navigate(AppScreen.Profile.route)
+                                tabNavController.navigate(AppScreen.Profile.route) {
+                                    popUpTo(tabNavController.graph.findStartDestination().id) {
+                                        saveState = true
+                                    }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
                             },
                             onOpenOtherProfile = {
                                 userId -> appNavigator.navigateTo(

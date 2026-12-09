@@ -15,7 +15,7 @@ import org.umn.iconic.screens.authentication.SignupScreen
 import org.umn.iconic.screens.chat.ChatRoomScreen
 import org.umn.iconic.screens.chat.getChatRoomId
 import org.umn.iconic.screens.notifications.NotificationScreen
-import org.umn.iconic.screens.profile.ProfileScreen
+import org.umn.iconic.screens.profile.OtherUserProfileScreen
 import org.umn.iconic.screens.settings.SettingsScreen
 import org.umn.iconic.viewmodel.MainViewModel
 
@@ -104,17 +104,21 @@ fun AppNavGraph(
                 navArgument("userId") { type = NavType.StringType }
             )
         ) { backStackEntry ->
-            val userId = backStackEntry.arguments?.getString("userId") ?: ""
+            val userId = backStackEntry.arguments?.getString("userId").orEmpty()
             val currentUserId = SupabaseNetwork.client.auth.currentUserOrNull()?.id ?: ""
 
-            ProfileScreen(
-                isDarkModeEnabled = viewModel.isDarkModeEnabled,
-                onDarkModeChanged = { viewModel.updateDarkMode(it) },
-                onOpenSettings = { appNavigator.navigateTo(SubScreen.Settings.route) },
+            OtherUserProfileScreen(
                 targetUserId = userId,
-                onOpenChat = { targetUser ->
-                    val roomId = getChatRoomId(currentUserId, targetUser)
-                    appNavigator.navigateTo("chat_room/User/$roomId")
+                onBack = { appNavigator.back() },
+                onOpenChat = { targetName, roomId ->
+                    val resolvedRoomId = if (roomId.isNotBlank()) {
+                        roomId
+                    } else if (currentUserId.isNotBlank() && userId.isNotBlank()) {
+                        getChatRoomId(currentUserId, userId)
+                    } else {
+                        userId
+                    }
+                    appNavigator.navigateTo("chat_room/$targetName/$resolvedRoomId")
                 }
             )
         }
@@ -134,7 +138,10 @@ fun AppNavGraph(
                 userName = userName,
                 onBackClick = { appNavigator.back() },
                 chatRoomId = chatRoomId,
-                currentUserId = currentUserId
+                currentUserId = currentUserId,
+                onOpenUserProfile = { userId ->
+                    appNavigator.navigateTo(SubScreen.UserProfile.createRoute(userId))
+                }
             )
         }
     }
