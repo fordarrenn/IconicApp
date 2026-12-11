@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.jan.supabase.gotrue.SessionStatus
 import io.github.jan.supabase.gotrue.auth
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
@@ -34,6 +35,8 @@ data class FlashCardWithProfile(
     val title: String,
     val location: String,
     @SerialName("image_url") val imageUrl: String? = null,
+    @SerialName("max_slots") val maxSlots: Int = 1,
+    @SerialName("current_slots") val currentSlots: Int = 0,
     val profiles: ProfileData? = null
 )
 
@@ -60,10 +63,17 @@ class MainPageViewModel : ViewModel() {
     var currentCardIndex by mutableIntStateOf(0)
         private set
 
+    var isLoading by mutableStateOf(false)
+        private set
+
     var currentUserPhotoUrl by mutableStateOf<String?>(null)
         private set
 
     var showCreateSheet by mutableStateOf(false)
+        private set
+    var editingCard by mutableStateOf<FlashCard?>(null)
+        private set
+    var cardPendingDelete by mutableStateOf<FlashCard?>(null)
         private set
     var matchBannerMessage by mutableStateOf<String?>(null)
         private set
@@ -74,12 +84,27 @@ class MainPageViewModel : ViewModel() {
     var navigateToChat by mutableStateOf<Pair<String, String>?>(null)
         private set
 
+    val currentUserId: String
+        get() = SupabaseNetwork.client.auth.currentUserOrNull()?.id ?: ""
+
     val currentCard: FlashCard?
         get() = cardsList.getOrNull(currentCardIndex)
 
     init {
         loadCurrentUserPhoto()
-        loadFlashCards()
+        loadFlashCards(showErrorBanner = false)
+        observeAuthSession()
+    }
+
+    private fun observeAuthSession() {
+        viewModelScope.launch {
+            SupabaseNetwork.client.auth.sessionStatus.collect { status ->
+                if (status is SessionStatus.Authenticated) {
+                    loadCurrentUserPhoto()
+                    loadFlashCards(showErrorBanner = false)
+                }
+            }
+        }
     }
 
     fun selectFilter(filter: String) { selectedFilter = filter }
@@ -92,6 +117,22 @@ class MainPageViewModel : ViewModel() {
 
     fun openCreateSheet() { showCreateSheet = true }
     fun closeCreateSheet() { showCreateSheet = false }
+
+    fun openEditSheet(card: FlashCard) {
+        if (card.userId == currentUserId) {
+            editingCard = card
+        }
+    }
+
+    fun closeEditSheet() { editingCard = null }
+
+    fun requestDeleteCard(card: FlashCard) {
+        if (card.userId == currentUserId) {
+            cardPendingDelete = card
+        }
+    }
+
+    fun cancelDeleteCard() { cardPendingDelete = null }
 
     fun loadCurrentUserPhoto() {
         val userId = SupabaseNetwork.client.auth.currentUserOrNull()?.id ?: return
@@ -109,47 +150,129 @@ class MainPageViewModel : ViewModel() {
         }
     }
 
-    fun createNewFlashMatch(context: Context, title: String, location: String, imageUri: Uri?) {
-        if (title.isNotBlank()) {
-            viewModelScope.launch {
-                try {
-                    val currentUserId = SupabaseNetwork.client.auth.currentUserOrNull()?.id ?: return@launch
-                    var imageUrl: String? = null
+    fun createNewFlashMatch(
+        context: Context,
+        title: String,
+        location: String,
+        maxSlots: Int,
+        imageUri: Uri?
+    ) {
+        if (title.isBlank()) {
+            matchBannerMessage = "Title cannot be empty."
+            return
+        }
+        val validSlots = maxSlots.coerceIn(1, 10)
 
-                    if (imageUri != null) {
-                        val bytes = withContext(Dispatchers.IO) {
-                            context.contentResolver.openInputStream(imageUri)?.readBytes()
-                        }
-                        if (bytes != null) {
-                            val fileName = "${UUID.randomUUID()}.jpg"
-                            val uploadPath = "$currentUserId/$fileName"
-                            SupabaseNetwork.client.storage.from("flash_cards").upload(uploadPath, bytes)
-                            imageUrl = SupabaseNetwork.client.storage.from("flash_cards").publicUrl(uploadPath)
-                        }
+        viewModelScope.launch {
+            try {
+                val uid = SupabaseNetwork.client.auth.currentUserOrNull()?.id ?: return@launch
+                var imageUrl: String? = null
+
+                if (imageUri != null) {
+                    val bytes = withContext(Dispatchers.IO) {
+                        context.contentResolver.openInputStream(imageUri)?.readBytes()
                     }
-
-                    val newCardDB = FlashCardDB(
-                        id = UUID.randomUUID().toString(),
-                        userId = currentUserId,
-                        title = title,
-                        location = location,
-                        imageUrl = imageUrl
-                    )
-                    SupabaseNetwork.client.postgrest["flash_cards"].insert(newCardDB)
-
-                    showCreateSheet = false
-                    loadFlashCards()
-                } catch (e: Exception) {
-                    e.printStackTrace()
-                    matchBannerMessage = "Failed to post Flash Match. Please try again."
+                    if (bytes != null) {
+                        val fileName = "${UUID.randomUUID()}.jpg"
+                        val uploadPath = "$uid/$fileName"
+                        SupabaseNetwork.client.storage.from("flash_cards").upload(uploadPath, bytes)
+                        imageUrl = SupabaseNetwork.client.storage.from("flash_cards").publicUrl(uploadPath)
+                    }
                 }
+
+                val newCardDB = FlashCardDB(
+                    id = UUID.randomUUID().toString(),
+                    userId = uid,
+                    title = title.trim(),
+                    location = location.trim().ifBlank { "UMN Campus" },
+                    imageUrl = imageUrl,
+                    maxSlots = validSlots,
+                    currentSlots = 0
+                )
+                SupabaseNetwork.client.postgrest["flash_cards"].insert(newCardDB)
+
+                showCreateSheet = false
+                matchBannerMessage = "Flash Match posted ($validSlots slot)!"
+                loadFlashCards(showErrorBanner = false)
+            } catch (e: Exception) {
+                e.printStackTrace()
+                matchBannerMessage = "Failed to post Flash Match. Please try again."
             }
         }
     }
 
-    fun loadFlashCards() {
+    fun updateFlashMatch(
+        card: FlashCard,
+        newTitle: String,
+        newLocation: String,
+        newMaxSlots: Int
+    ) {
+        val uid = currentUserId
+        if (uid.isBlank() || card.userId != uid || card.id.isBlank()) return
+        if (newTitle.isBlank()) {
+            matchBannerMessage = "Title cannot be empty."
+            return
+        }
+        val validSlots = newMaxSlots.coerceIn(1, 10)
+
+        viewModelScope.launch {
+            try {
+                SupabaseNetwork.client.postgrest["flash_cards"].update(
+                    {
+                        set("title", newTitle.trim())
+                        set("location", newLocation.trim().ifBlank { "UMN Campus" })
+                        set("max_slots", validSlots)
+                    }
+                ) {
+                    filter {
+                        eq("id", card.id)
+                        eq("user_id", uid)
+                    }
+                }
+
+                editingCard = null
+                matchBannerMessage = "Flash Match updated!"
+                loadFlashCards(showErrorBanner = false)
+            } catch (e: Exception) {
+                e.printStackTrace()
+                matchBannerMessage = "Failed to update Flash Match."
+            }
+        }
+    }
+
+    fun confirmDeleteFlashMatch() {
+        val card = cardPendingDelete ?: return
+        val uid = currentUserId
+        if (uid.isBlank() || card.userId != uid || card.id.isBlank()) {
+            cardPendingDelete = null
+            return
+        }
+
+        viewModelScope.launch {
+            try {
+                SupabaseNetwork.client.postgrest["flash_cards"].delete {
+                    filter {
+                        eq("id", card.id)
+                        eq("user_id", uid)
+                    }
+                }
+                cardPendingDelete = null
+                matchBannerMessage = "Flash Match deleted from database."
+                loadFlashCards(showErrorBanner = false)
+            } catch (e: Exception) {
+                e.printStackTrace()
+                cardPendingDelete = null
+                matchBannerMessage = "Failed to delete Flash Match."
+            }
+        }
+    }
+
+    fun loadFlashCards(showErrorBanner: Boolean = false) {
         loadCurrentUserPhoto()
         viewModelScope.launch {
+            if (cardsList.isEmpty()) {
+                isLoading = true
+            }
             try {
                 val result = SupabaseNetwork.client.postgrest["flash_cards"].select(
                     columns = Columns.raw("*, profiles(full_name, major)")
@@ -158,11 +281,14 @@ class MainPageViewModel : ViewModel() {
                 }
 
                 val joinedCards = result.decodeList<FlashCardWithProfile>()
+                val availableCards = joinedCards.filter { it.currentSlots < it.maxSlots }
 
-                cardsList = joinedCards.map { dbCard ->
+                cardsList = availableCards.map { dbCard ->
                     val namaAsli = dbCard.profiles?.fullName ?: "Student"
+                    val sisaSlot = (dbCard.maxSlots - dbCard.currentSlots).coerceAtLeast(0)
 
                     FlashCard(
+                        id = dbCard.id,
                         userId = dbCard.userId,
                         name = namaAsli,
                         age = 20,
@@ -170,19 +296,35 @@ class MainPageViewModel : ViewModel() {
                         distance = "Nearby",
                         location = dbCard.location,
                         title = dbCard.title,
-                        slotsRemaining = "1 Slot",
+                        slotsRemaining = "$sisaSlot/${dbCard.maxSlots} Slot",
+                        maxSlots = dbCard.maxSlots,
+                        currentSlots = dbCard.currentSlots,
                         tags = listOf("#FlashMatch"),
                         imageUrl = dbCard.imageUrl
                     )
                 }
+
+                if (cardsList.isEmpty()) {
+                    currentCardIndex = 0
+                } else if (currentCardIndex >= cardsList.size) {
+                    currentCardIndex = 0
+                }
             } catch (e: Exception) {
                 e.printStackTrace()
-                matchBannerMessage = "Failed to load Flash Cards. Please try again."
+                if (showErrorBanner) {
+                    matchBannerMessage = "Failed to load Flash Cards. Please try again."
+                }
+            } finally {
+                isLoading = false
             }
         }
     }
 
     fun openIcebreaker(card: FlashCard) {
+        if (card.userId == currentUserId) {
+            matchBannerMessage = "You can't send an icebreaker to your own card!"
+            return
+        }
         selectedIcebreakerCard = card
         showIcebreakerSheet = true
     }
@@ -191,25 +333,30 @@ class MainPageViewModel : ViewModel() {
 
     fun sendIcebreaker(templateMessage: String) {
         val card = selectedIcebreakerCard ?: return
-        val currentUserId = SupabaseNetwork.client.auth.currentUserOrNull()?.id ?: return
+        val uid = currentUserId
 
-        if (card.userId.isBlank()) {
+        if (uid.isBlank() || card.userId.isBlank()) {
             matchBannerMessage = "Invalid recipient."
+            return
+        }
+        if (card.userId == uid) {
+            showIcebreakerSheet = false
+            matchBannerMessage = "You can't send an icebreaker to your own card!"
             return
         }
 
         viewModelScope.launch {
             try {
-                val roomId = getChatRoomId(currentUserId, card.userId)
+                val roomId = getChatRoomId(uid, card.userId)
                 val existingRoom = SupabaseNetwork.client.postgrest["chat_rooms"]
                     .select { filter { eq("id", roomId) } }
                     .decodeSingleOrNull<ChatRoomData>()
 
                 if (existingRoom == null) {
-                    val (user1, user2) = if (currentUserId < card.userId) {
-                        currentUserId to card.userId
+                    val (user1, user2) = if (uid < card.userId) {
+                        uid to card.userId
                     } else {
-                        card.userId to currentUserId
+                        card.userId to uid
                     }
                     val newRoom = mapOf(
                         "id" to roomId,
@@ -222,7 +369,7 @@ class MainPageViewModel : ViewModel() {
                 val newMessage = Message(
                     id = UUID.randomUUID().toString(),
                     chatRoomId = roomId,
-                    senderId = currentUserId,
+                    senderId = uid,
                     content = templateMessage,
                     createdAt = Instant.now().toString(),
                     status = "pending"
@@ -230,7 +377,17 @@ class MainPageViewModel : ViewModel() {
 
                 SupabaseNetwork.client.postgrest["messages"].insert(newMessage)
 
+                if (card.id.isNotBlank()) {
+                    val updatedSlots = (card.currentSlots + 1).coerceAtMost(card.maxSlots)
+                    SupabaseNetwork.client.postgrest["flash_cards"].update(
+                        { set("current_slots", updatedSlots) }
+                    ) {
+                        filter { eq("id", card.id) }
+                    }
+                }
+
                 showIcebreakerSheet = false
+                loadFlashCards(showErrorBanner = false)
                 navigateToChat = Pair(card.name, roomId)
             } catch (e: Exception) {
                 e.printStackTrace()
@@ -249,5 +406,7 @@ data class FlashCardDB(
     @SerialName("user_id") val userId: String,
     val title: String,
     val location: String,
-    @SerialName("image_url") val imageUrl: String? = null
+    @SerialName("image_url") val imageUrl: String? = null,
+    @SerialName("max_slots") val maxSlots: Int = 1,
+    @SerialName("current_slots") val currentSlots: Int = 0
 )

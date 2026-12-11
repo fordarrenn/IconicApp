@@ -9,7 +9,6 @@ import io.github.jan.supabase.gotrue.auth
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Order
-import io.github.jan.supabase.postgrest.query.filter.FilterOperator
 import io.github.jan.supabase.postgrest.rpc
 import io.github.jan.supabase.realtime.PostgresAction
 import io.github.jan.supabase.realtime.RealtimeChannel
@@ -297,20 +296,58 @@ class ChatViewModel : ViewModel() {
         if (query.isBlank()) friendResults = emptyList() else searchFriends(query)
     }
 
+    // FUNGSI BARU: MENCARI TEMAN YANG PERNAH CHAT
     private fun searchFriends(query: String) {
         val currentUserId = supabase.auth.currentUserOrNull()?.id ?: return
         viewModelScope.launch {
             isSearchingFriends = true
             try {
+                // 1. Ambil semua room chat yang melibatkan user ini
+                val roomsAsUser1 = supabase.postgrest["chat_rooms"].select {
+                    filter { eq("user1_id", currentUserId) }
+                }.decodeList<ChatRoomListRow>()
+                val roomsAsUser2 = supabase.postgrest["chat_rooms"].select {
+                    filter { eq("user2_id", currentUserId) }
+                }.decodeList<ChatRoomListRow>()
+                val rooms = (roomsAsUser1 + roomsAsUser2).distinctBy { it.id }
+
+                // 2. Ambil ID teman dari room tersebut
+                val friendIds = rooms.mapNotNull { room ->
+                    when (currentUserId) {
+                        room.user1Id -> room.user2Id
+                        room.user2Id -> room.user1Id
+                        else -> null
+                    }
+                }.distinct()
+
+                if (friendIds.isEmpty()) {
+                    friendResults = emptyList()
+                    return@launch
+                }
+
+                // 3. Cari profil teman yang namanya cocok
                 val pattern = "%${query.trim()}%"
                 val byName = supabase.postgrest["profiles"].select(
                     columns = Columns.list("id", "full_name", "student_id", "major", "photo_url")
-                ) { filter { ilike("full_name", pattern) } }.decodeList<ChatProfileResult>()
+                ) {
+                    filter {
+                        isIn("id", friendIds)
+                        ilike("full_name", pattern)
+                    }
+                }.decodeList<ChatProfileResult>()
+
                 val byStudentId = supabase.postgrest["profiles"].select(
                     columns = Columns.list("id", "full_name", "student_id", "major", "photo_url")
-                ) { filter { ilike("student_id", pattern) } }.decodeList<ChatProfileResult>()
+                ) {
+                    filter {
+                        isIn("id", friendIds)
+                        ilike("student_id", pattern)
+                    }
+                }.decodeList<ChatProfileResult>()
+
                 friendResults = (byName + byStudentId).distinctBy { it.id }
                     .filterNot { it.id == currentUserId }
+
             } catch (e: Exception) {
                 friendSearchError = "Search failed: ${e.message ?: "Check your connection please!"}"
                 friendResults = emptyList()

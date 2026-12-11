@@ -36,6 +36,7 @@ import kotlinx.coroutines.launch
 import org.umn.iconic.components.*
 import org.umn.iconic.data.FlashCard
 import org.umn.iconic.ui.theme.*
+import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -53,6 +54,7 @@ fun MainPageScreen(
 
     LaunchedEffect(Unit) {
         viewModel.loadCurrentUserPhoto()
+        viewModel.loadFlashCards(showErrorBanner = false)
     }
 
     LaunchedEffect(viewModel.navigateToChat) {
@@ -119,7 +121,7 @@ fun MainPageScreen(
             isRefreshing = isRefreshing,
             onRefresh = {
                 isRefreshing = true
-                viewModel.loadFlashCards()
+                viewModel.loadFlashCards(showErrorBanner = true)
                 coroutineScope.launch {
                     delay(1500)
                     isRefreshing = false
@@ -181,32 +183,54 @@ fun MainPageScreen(
                     LookingForSomeoneCard(onCreateClick = { viewModel.openCreateSheet() })
                     WalledGardenInfoCard()
 
-                    val activeCard = viewModel.currentCard
-                    if (activeCard != null) {
-                        FlashCardPreview(
-                            card = activeCard,
-                            onViewProfile = if (onOpenOtherProfile != null && activeCard.userId.isNotBlank()) {
-                                { onOpenOtherProfile(activeCard.userId) }
-                            } else {
-                                null
-                            }
-                        )
-                        FlashActionRow(
-                            onSkip = { viewModel.nextCard() },
-                            onMatch = { viewModel.openIcebreaker(activeCard) }
-                        )
-                    } else {
+                    if (viewModel.isLoading) {
                         Box(
                             Modifier.fillMaxWidth().height(160.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(
-                                "No more Flash Cards in your area!",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontSize = 13.sp
+                            CircularProgressIndicator(color = PurplePrimary)
+                        }
+                    } else {
+                        val activeCard = viewModel.currentCard
+                        if (activeCard != null) {
+                            val isOwnCard = activeCard.userId == viewModel.currentUserId && viewModel.currentUserId.isNotBlank()
+
+                            FlashCardPreview(
+                                card = activeCard,
+                                isOwnCard = isOwnCard,
+                                onViewProfile = if (!isOwnCard && onOpenOtherProfile != null && activeCard.userId.isNotBlank()) {
+                                    { onOpenOtherProfile(activeCard.userId) }
+                                } else {
+                                    null
+                                }
                             )
+
+                            if (isOwnCard) {
+                                OwnFlashActionRow(
+                                    onNext = { viewModel.nextCard() },
+                                    onEdit = { viewModel.openEditSheet(activeCard) },
+                                    onDelete = { viewModel.requestDeleteCard(activeCard) }
+                                )
+                            } else {
+                                FlashActionRow(
+                                    onSkip = { viewModel.nextCard() },
+                                    onMatch = { viewModel.openIcebreaker(activeCard) }
+                                )
+                            }
+                        } else {
+                            Box(
+                                Modifier.fillMaxWidth().height(160.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    "No more Flash Cards in your area!",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontSize = 13.sp
+                                )
+                            }
                         }
                     }
+
                     Spacer(Modifier.height(24.dp))
                 }
 
@@ -230,7 +254,10 @@ fun MainPageScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f)
+                            ) {
                                 Icon(Icons.Default.Bolt, null, tint = WarningAmber, modifier = Modifier.size(20.dp))
                                 Spacer(Modifier.width(10.dp))
                                 Text(
@@ -254,8 +281,37 @@ fun MainPageScreen(
         val context = LocalContext.current
         CreateFlashMatchModal(
             onDismiss = { viewModel.closeCreateSheet() },
-            onCreate = { title, location, imageUri ->
-                viewModel.createNewFlashMatch(context, title, location, imageUri)
+            onCreate = { title, location, maxSlots, imageUri ->
+                viewModel.createNewFlashMatch(context, title, location, maxSlots, imageUri)
+            }
+        )
+    }
+
+    val cardToEdit = viewModel.editingCard
+    if (cardToEdit != null) {
+        EditFlashMatchModal(
+            card = cardToEdit,
+            onDismiss = { viewModel.closeEditSheet() },
+            onSave = { newTitle, newLocation, newMaxSlots ->
+                viewModel.updateFlashMatch(cardToEdit, newTitle, newLocation, newMaxSlots)
+            }
+        )
+    }
+
+    val cardToDelete = viewModel.cardPendingDelete
+    if (cardToDelete != null) {
+        AlertDialog(
+            onDismissRequest = { viewModel.cancelDeleteCard() },
+            title = { Text("Delete Flash Match?", fontWeight = FontWeight.Bold) },
+            text = { Text("This card (\"${cardToDelete.title}\") will be permanently removed from the database.") },
+            confirmButton = {
+                Button(
+                    onClick = { viewModel.confirmDeleteFlashMatch() },
+                    colors = ButtonDefaults.buttonColors(containerColor = ErrorRed)
+                ) { Text("Delete", color = Color.White) }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewModel.cancelDeleteCard() }) { Text("Cancel") }
             }
         )
     }
@@ -353,18 +409,20 @@ private fun WalledGardenInfoCard() {
 @Composable
 private fun FlashCardPreview(
     card: FlashCard,
+    isOwnCard: Boolean = false,
     onViewProfile: (() -> Unit)? = null
 ) {
     Card(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(28.dp),
         colors = CardDefaults.cardColors(containerColor = PurplePrimaryDark),
-        elevation = CardDefaults.cardElevation(2.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)
     ) {
         Column {
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .height(180.dp)
+                    .height(200.dp)
                     .background(Color(0xFF2A2540)),
                 contentAlignment = Alignment.Center
             ) {
@@ -387,22 +445,23 @@ private fun FlashCardPreview(
                 }
             }
 
-            Column(Modifier.padding(12.dp)) {
+            Column(Modifier.padding(20.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = "${card.name}, ${card.age}",
+                        text = if (isOwnCard) "${card.name} (You)" else "${card.name}, ${card.age}",
                         color = Color.White,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 18.sp,
                         modifier = if (onViewProfile != null) {
                             Modifier.clickable { onViewProfile() }
                         } else {
                             Modifier
                         }
                     )
-                    Spacer(Modifier.width(6.dp))
-                    TagChip(card.badge, containerColor = Color.White.copy(alpha = 0.15f), contentColor = Color.White, fontSize = 9)
+                    Spacer(Modifier.width(8.dp))
+                    TagChip(card.badge, containerColor = Color.White.copy(alpha = 0.2f), contentColor = Color.White, fontSize = 10)
                     Spacer(Modifier.weight(1f))
+
                     if (onViewProfile != null) {
                         Text(
                             text = "View Profile",
@@ -411,28 +470,29 @@ private fun FlashCardPreview(
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier
                                 .clickable { onViewProfile() }
-                                .padding(end = 6.dp)
+                                .padding(end = 8.dp)
                         )
                     }
-                    TagChip(card.slotsRemaining, containerColor = SuccessGreen, contentColor = Color.White, fontSize = 9)
+                    TagChip(card.slotsRemaining, containerColor = SuccessGreen, contentColor = Color.White, fontSize = 10)
                 }
-                Spacer(Modifier.height(2.dp))
-                Text("📍 ${card.distance} from you • ${card.location}", color = Color.White.copy(alpha = 0.85f), fontSize = 10.sp)
                 Spacer(Modifier.height(8.dp))
+                Text("📍 ${card.distance} from you • ${card.location}", color = Color.White.copy(alpha = 0.8f), fontSize = 12.sp)
+                Spacer(Modifier.height(16.dp))
+
                 Card(
-                    shape = RoundedCornerShape(10.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.08f))
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.1f))
                 ) {
-                    Column(Modifier.padding(8.dp)) {
-                        Text("⚡ FLASH HANGOUT", color = WarningAmber, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                        Spacer(Modifier.height(2.dp))
-                        Text(card.title, color = Color.White, fontSize = 12.sp)
+                    Column(Modifier.padding(12.dp)) {
+                        Text("⚡ FLASH HANGOUT", color = WarningAmber, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(4.dp))
+                        Text(card.title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                     }
                 }
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Spacer(Modifier.height(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     card.tags.forEach { t ->
-                        TagChip(t, containerColor = Color.White.copy(alpha = 0.15f), contentColor = Color.White, fontSize = 9)
+                        TagChip(t, containerColor = Color.White.copy(alpha = 0.15f), contentColor = Color.White, fontSize = 10)
                     }
                 }
             }
@@ -473,6 +533,45 @@ private fun FlashActionRow(
             modifier = Modifier.size(44.dp).clip(CircleShape).background(SuccessGreen)
         ) {
             Icon(Icons.Default.Check, null, tint = Color.White, modifier = Modifier.size(20.dp))
+        }
+    }
+}
+
+@Composable
+private fun OwnFlashActionRow(
+    onNext: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit
+) {
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        OutlinedButton(
+            onClick = onNext,
+            modifier = Modifier.height(44.dp),
+            shape = RoundedCornerShape(22.dp)
+        ) {
+            Text("Next", fontSize = 12.sp)
+        }
+
+        Button(
+            onClick = onEdit,
+            modifier = Modifier.weight(1f).height(44.dp),
+            shape = RoundedCornerShape(22.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = PurplePrimary)
+        ) {
+            Icon(Icons.Default.Edit, null, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(6.dp))
+            Text("Edit Card", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+        }
+
+        IconButton(
+            onClick = onDelete,
+            modifier = Modifier.size(44.dp).clip(CircleShape).background(ErrorRed)
+        ) {
+            Icon(Icons.Default.Delete, contentDescription = "Delete Card", tint = Color.White, modifier = Modifier.size(20.dp))
         }
     }
 }
@@ -542,14 +641,60 @@ private fun IcebreakerBottomSheet(
     }
 }
 
+@Composable
+private fun SlotSelectorSection(
+    slots: Int,
+    minSlots: Int = 1,
+    onSlotsChange: (Int) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Max People / Slots (1–10)", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(
+                    onClick = { if (slots > minSlots) onSlotsChange(slots - 1) },
+                    enabled = slots > minSlots,
+                    modifier = Modifier.size(28.dp)
+                ) {
+                    Icon(Icons.Default.Remove, contentDescription = "Decrease slot", modifier = Modifier.size(16.dp))
+                }
+                Text(
+                    text = "$slots",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp,
+                    modifier = Modifier.padding(horizontal = 8.dp)
+                )
+                IconButton(
+                    onClick = { if (slots < 10) onSlotsChange(slots + 1) },
+                    enabled = slots < 10,
+                    modifier = Modifier.size(28.dp)
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = "Increase slot", modifier = Modifier.size(16.dp))
+                }
+            }
+        }
+        Slider(
+            value = slots.toFloat(),
+            onValueChange = { onSlotsChange(it.roundToInt().coerceIn(minSlots, 10)) },
+            valueRange = minSlots.toFloat()..10f,
+            steps = (10 - minSlots - 1).coerceAtLeast(0)
+        )
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CreateFlashMatchModal(
     onDismiss: () -> Unit,
-    onCreate: (String, String, Uri?) -> Unit
+    onCreate: (String, String, Int, Uri?) -> Unit
 ) {
     var title by remember { mutableStateOf("") }
     var location by remember { mutableStateOf("Kantin C") }
+    var maxSlots by remember { mutableIntStateOf(1) }
     var selectedImageUri by remember { mutableStateOf<Uri?>(null) }
 
     val galleryLauncher = rememberLauncherForActivityResult(
@@ -582,10 +727,16 @@ private fun CreateFlashMatchModal(
                     modifier = Modifier.fillMaxWidth()
                 )
 
+                SlotSelectorSection(
+                    slots = maxSlots,
+                    minSlots = 1,
+                    onSlotsChange = { maxSlots = it }
+                )
+
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(120.dp)
+                        .height(110.dp)
                         .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(12.dp))
                         .clickable { galleryLauncher.launch("image/*") },
                     contentAlignment = Alignment.Center
@@ -608,9 +759,60 @@ private fun CreateFlashMatchModal(
         },
         confirmButton = {
             Button(
-                onClick = { onCreate(title, location, selectedImageUri) },
+                onClick = { onCreate(title, location, maxSlots, selectedImageUri) },
                 colors = ButtonDefaults.buttonColors(containerColor = PurplePrimary)
             ) { Text("Post") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        }
+    )
+}
+
+@Composable
+private fun EditFlashMatchModal(
+    card: FlashCard,
+    onDismiss: () -> Unit,
+    onSave: (String, String, Int) -> Unit
+) {
+    var title by remember { mutableStateOf(card.title) }
+    var location by remember { mutableStateOf(card.location) }
+    val minAllowed = (card.currentSlots + 1).coerceIn(1, 10)
+    var maxSlots by remember { mutableIntStateOf(card.maxSlots.coerceIn(minAllowed, 10)) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Edit Flash Match", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    label = { Text("What do you want to do?") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                OutlinedTextField(
+                    value = location,
+                    onValueChange = { location = it },
+                    label = { Text("Location Spot") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                SlotSelectorSection(
+                    slots = maxSlots,
+                    minSlots = minAllowed,
+                    onSlotsChange = { maxSlots = it }
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onSave(title, location, maxSlots) },
+                colors = ButtonDefaults.buttonColors(containerColor = PurplePrimary)
+            ) { Text("Save") }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text("Cancel") }

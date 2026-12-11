@@ -36,6 +36,7 @@ data class ChatMessage(
 )
 
 data class FlashCard(
+    val id: String = "",
     val userId: String,
     val name: String,
     val age: Int,
@@ -44,6 +45,8 @@ data class FlashCard(
     val location: String,
     val title: String,
     val slotsRemaining: String,
+    val maxSlots: Int = 1,
+    val currentSlots: Int = 0,
     val tags: List<String>,
     @DrawableRes val imageRes: Int? = null,
     val imageAlignment: Alignment = Alignment.TopCenter,

@@ -10,6 +10,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import io.github.jan.supabase.gotrue.auth
 import org.umn.iconic.network.SupabaseNetwork
+import org.umn.iconic.screens.authentication.AuthViewModel
 import org.umn.iconic.screens.authentication.LoginScreen
 import org.umn.iconic.screens.authentication.SignupScreen
 import org.umn.iconic.screens.chat.ChatRoomScreen
@@ -27,9 +28,16 @@ fun AppNavGraph(
     val appNavigator = rememberAppNavigator(navController)
     val loginRouteWithArg = "${AuthScreen.Login.route}?email={email}"
 
+    // PANGGIL AUTH VIEWMODEL UNTUK CEK SESI
+    val authViewModel: AuthViewModel = viewModel()
+    val isLoggedIn = authViewModel.isUserLoggedIn()
+
+    // TENTUKAN HALAMAN AWAL
+    val startDest = if (isLoggedIn) AppScreen.MainPages.route else loginRouteWithArg
+
     NavHost(
         navController = navController,
-        startDestination = loginRouteWithArg
+        startDestination = startDest // <-- PAKAI START DEST YANG BARU
     ) {
         composable(
             route = loginRouteWithArg,
@@ -83,6 +91,8 @@ fun AppNavGraph(
                 onDarkModeChanged = { viewModel.updateDarkMode(it) },
                 onGpsBlurChanged = { viewModel.updateGpsBlur(it) },
                 onLogout = {
+                    // HAPUS SESI SAAT LOGOUT (OPSIONAL, TAPI DISARANKAN)
+                    // authViewModel.clearLoginSession()
                     appNavigator.logout()
                 }
             )
