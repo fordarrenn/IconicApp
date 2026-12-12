@@ -11,7 +11,7 @@ import org.umn.iconic.network.SupabaseNetwork
 
 class SettingsViewModel : ViewModel() {
 
-    // State Pengaturan Lokal Layar
+
     var ghostMode by mutableStateOf(false)
         private set
 
@@ -24,7 +24,6 @@ class SettingsViewModel : ViewModel() {
     var countdownReminder by mutableStateOf(true)
         private set
 
-    // --- Kumpulan Aksi (Diubah dari set... ke update... agar tidak bentrok) ---
 
     fun updateGhostMode(enabled: Boolean) {
         ghostMode = enabled
@@ -42,7 +41,6 @@ class SettingsViewModel : ViewModel() {
         countdownReminder = enabled
     }
 
-    // Fungsi Log Out dari Supabase
     fun logout(onLogoutSuccess: () -> Unit) {
         viewModelScope.launch {
             try {
@@ -50,7 +48,6 @@ class SettingsViewModel : ViewModel() {
             } catch (e: Exception) {
                 e.printStackTrace()
             } finally {
-                // Tetap arahkan kembali ke halaman Login
                 onLogoutSuccess()
             }
         }

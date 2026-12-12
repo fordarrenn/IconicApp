@@ -37,7 +37,7 @@ fun AppNavGraph(
 
     NavHost(
         navController = navController,
-        startDestination = startDest // <-- PAKAI START DEST YANG BARU
+        startDestination = startDest
     ) {
         composable(
             route = loginRouteWithArg,
@@ -91,8 +91,6 @@ fun AppNavGraph(
                 onDarkModeChanged = { viewModel.updateDarkMode(it) },
                 onGpsBlurChanged = { viewModel.updateGpsBlur(it) },
                 onLogout = {
-                    // HAPUS SESI SAAT LOGOUT (OPSIONAL, TAPI DISARANKAN)
-                    // authViewModel.clearLoginSession()
                     appNavigator.logout()
                 }
             )

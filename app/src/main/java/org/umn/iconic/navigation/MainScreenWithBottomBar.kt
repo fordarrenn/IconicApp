@@ -110,7 +110,6 @@ fun MainScreenWithBottomBar(
                                 appNavigator.navigateTo("chat_room/$userName/$chatRoomId")
                             },
                             onOpenProfile = {
-                                // UBAH BAGIAN INI AGAR SAMA DENGAN MAINPAGE
                                 tabNavController.navigate(AppScreen.Profile.route) {
                                     popUpTo(tabNavController.graph.findStartDestination().id) {
                                         saveState = true

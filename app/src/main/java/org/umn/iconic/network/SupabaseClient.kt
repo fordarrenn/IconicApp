@@ -15,7 +15,6 @@ object SupabaseNetwork {
         supabaseKey = "sb_publishable_LrJrxGUWcNt6513bwwa8nA_Mm8C5_4r"
     ) {
         install(Auth) {
-            // INI KUNCINYA AGAR AUTO-LOGIN BERJALAN
             sessionManager = SettingsSessionManager()
         }
         install(Postgrest)

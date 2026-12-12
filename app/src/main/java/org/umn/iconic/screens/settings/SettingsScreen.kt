@@ -53,7 +53,7 @@ fun SettingsScreen(
     viewModel: SettingsViewModel = viewModel()
 ) {
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background, // Dynamic Background
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
@@ -87,7 +87,7 @@ fun SettingsScreen(
 
             Card(
                 shape = RoundedCornerShape(12.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface) // Dynamic Card
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
             ) {
                 Row(
                     Modifier.fillMaxWidth().padding(12.dp),
@@ -99,13 +99,13 @@ fun SettingsScreen(
                         "WALLED GARDEN ACTIVE",
                         fontWeight = FontWeight.Bold,
                         fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.primary // Dynamic Text Color
+                        color = MaterialTheme.colorScheme.primary
                     )
                     Spacer(Modifier.weight(1f))
                     Text(
                         "umn.ac.id",
                         fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant // Dynamic Secondary Text
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -164,8 +164,8 @@ fun SettingsScreen(
             Button(
                 onClick = { viewModel.logout(onLogoutSuccess = onLogout) },
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.errorContainer, // Dynamic Error background
-                    contentColor = MaterialTheme.colorScheme.onErrorContainer // Dynamic Error text
+                    containerColor = MaterialTheme.colorScheme.errorContainer,
+                    contentColor = MaterialTheme.colorScheme.onErrorContainer
                 ),
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(10.dp)
@@ -193,7 +193,7 @@ private fun ToggleRow(
         shape = RoundedCornerShape(12.dp),
         elevation = CardDefaults.cardElevation(1.dp),
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface) // Dynamic Card
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Row(
             Modifier.fillMaxWidth().padding(14.dp),
@@ -202,7 +202,7 @@ private fun ToggleRow(
             Icon(
                 icon,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary // Dynamic Icon
+                tint = MaterialTheme.colorScheme.primary
             )
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
@@ -211,13 +211,13 @@ private fun ToggleRow(
                         title,
                         fontWeight = FontWeight.Bold,
                         fontSize = 13.sp,
-                        color = MaterialTheme.colorScheme.onSurface // Dynamic Text
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                     if (badge != null) {
                         Spacer(Modifier.width(6.dp))
                         TagChip(
                             badge,
-                            containerColor = MaterialTheme.colorScheme.primaryContainer, // Dynamic Tag
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
                             contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                             fontSize = 9
                         )
@@ -226,7 +226,7 @@ private fun ToggleRow(
                 Text(
                     subtitle,
                     fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant // Dynamic Subtitle
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             Switch(

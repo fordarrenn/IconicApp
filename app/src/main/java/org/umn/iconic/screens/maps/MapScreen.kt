@@ -160,7 +160,6 @@ fun MapsScreen(
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize()) {
-            // Top Bar
             Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.Explore, null, tint = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.width(8.dp))
@@ -193,7 +192,6 @@ fun MapsScreen(
                 }
             }
 
-            // GPS Blur Status Pill
             Row(
                 Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(20.dp))
                     .background(if (isGpsBlurEnabled) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant)
@@ -213,7 +211,6 @@ fun MapsScreen(
 
             Spacer(Modifier.height(10.dp))
 
-            // Search Field
             OutlinedTextField(
                 value = viewModel.searchQuery,
                 onValueChange = { viewModel.updateSearchQuery(it) },
@@ -230,7 +227,6 @@ fun MapsScreen(
 
             Spacer(Modifier.height(10.dp))
 
-            // Filters
             val filters = listOf("All Spot (24)", "Cafe & Canteen (9)", "Library (6)")
             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(filters) { f ->
@@ -250,7 +246,6 @@ fun MapsScreen(
 
             Spacer(Modifier.height(10.dp))
 
-            // Google Map
             Box(Modifier.fillMaxWidth().weight(1f).padding(horizontal = 16.dp).clip(RoundedCornerShape(20.dp))) {
                 GoogleMap(
                     modifier = Modifier.fillMaxSize(),
@@ -303,7 +298,6 @@ fun MapsScreen(
                 }
             }
 
-            // BAGIAN BAWAH (CARD LIST TEMAN)
             Card(
                 shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),

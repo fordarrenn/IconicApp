@@ -1,6 +1,5 @@
 package org.umn.iconic.screens.notifications
 
-// revamp 2.0
 
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.background

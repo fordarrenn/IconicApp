@@ -145,7 +145,6 @@ class MainPageViewModel : ViewModel() {
                     .decodeSingleOrNull<CurrentUserPhotoRow>()
                 currentUserPhotoUrl = row?.photoUrl?.trim()?.takeIf { it.isNotBlank() && it.startsWith("http") }
             } catch (_: Exception) {
-                // Keep existing photo if fetch fails
             }
         }
     }

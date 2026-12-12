@@ -296,13 +296,11 @@ class ChatViewModel : ViewModel() {
         if (query.isBlank()) friendResults = emptyList() else searchFriends(query)
     }
 
-    // FUNGSI BARU: MENCARI TEMAN YANG PERNAH CHAT
     private fun searchFriends(query: String) {
         val currentUserId = supabase.auth.currentUserOrNull()?.id ?: return
         viewModelScope.launch {
             isSearchingFriends = true
             try {
-                // 1. Ambil semua room chat yang melibatkan user ini
                 val roomsAsUser1 = supabase.postgrest["chat_rooms"].select {
                     filter { eq("user1_id", currentUserId) }
                 }.decodeList<ChatRoomListRow>()
@@ -311,7 +309,6 @@ class ChatViewModel : ViewModel() {
                 }.decodeList<ChatRoomListRow>()
                 val rooms = (roomsAsUser1 + roomsAsUser2).distinctBy { it.id }
 
-                // 2. Ambil ID teman dari room tersebut
                 val friendIds = rooms.mapNotNull { room ->
                     when (currentUserId) {
                         room.user1Id -> room.user2Id
@@ -325,7 +322,6 @@ class ChatViewModel : ViewModel() {
                     return@launch
                 }
 
-                // 3. Cari profil teman yang namanya cocok
                 val pattern = "%${query.trim()}%"
                 val byName = supabase.postgrest["profiles"].select(
                     columns = Columns.list("id", "full_name", "student_id", "major", "photo_url")

@@ -41,19 +41,16 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
         return SupabaseNetwork.client.auth.currentUserOrNull()?.id
     }
 
-    // FUNGSI BARU: MENYIMPAN SESI LOGIN KE HP
     private fun saveLoginSession(userId: String) {
         val prefs = getApplication<Application>().getSharedPreferences("user_prefs", Context.MODE_PRIVATE)
         prefs.edit().putString("user_id", userId).apply()
     }
 
-    // FUNGSI BARU: CEK APAKAH SUDAH LOGIN
     fun isUserLoggedIn(): Boolean {
         val prefs = getApplication<Application>().getSharedPreferences("user_prefs", Context.MODE_PRIVATE)
         return prefs.getString("user_id", null) != null
     }
 
-    // FUNGSI BARU UNTUK MENYIMPAN TOKEN
     private fun saveDeviceToken() {
         val userId = SupabaseNetwork.client.auth.currentUserOrNull()?.id ?: return
         val sessionToken = SupabaseNetwork.client.auth.currentSessionOrNull()?.accessToken ?: return
@@ -73,7 +70,6 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    // Sign up
     fun registerUser(
         name: String,
         studentId: String,
@@ -115,7 +111,6 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 }
 
-                // Simpan token & sesi setelah register
                 saveDeviceToken()
                 val newUserId = SupabaseNetwork.client.auth.currentUserOrNull()?.id ?: ""
                 saveLoginSession(newUserId)
@@ -127,7 +122,6 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    // Login
     fun loginUser(
         email: String,
         password: String,
@@ -156,7 +150,6 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
                     this.password = cleanPassword
                 }
 
-                // Simpan token & sesi setelah login sukses
                 saveDeviceToken()
                 val currentUserId = SupabaseNetwork.client.auth.currentUserOrNull()?.id ?: ""
                 saveLoginSession(currentUserId)

@@ -285,7 +285,7 @@ fun ProfileScreen(
 //                                )
 //                            }
 //                            Switch(
-//                                checked = isDarkModeEnabled,
+//                               checked = isDarkModeEnabled,
 //                                onCheckedChange = { onDarkModeChanged(it) },
 //                                colors = SwitchDefaults.colors(
 //                                    checkedThumbColor = MaterialTheme.colorScheme.primary,
